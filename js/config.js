@@ -3,25 +3,29 @@
 // =========================================================================
 const API_WORKER_BASE = "https://smada-api-gateway.yhanedy.workers.dev/api";
 const API_WORKER_URL = `${API_WORKER_BASE}/query`;
-const API_LOGIN_URL = `${API_WORKER_BASE}/login`;
+const API_LOGIN_URL = `${API_WORKER_BASE}/auth/login`;
 const API_PUBLIC_LAPORAN_URL = `${API_WORKER_BASE}/public/laporan`;
 
 // =========================================================================
 // AUTH: LOGIN / LOGOUT
 // =========================================================================
-async function loginUser(username, password) {
+async function loginUser(identifier, password) {
     const res = await fetch(API_LOGIN_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify({ identifier, password })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.success) {
         throw new Error(data.error || `Login gagal (${res.status})`);
     }
-    const user = data.user;
+    const user = {
+        ...(data.user || {}),
+        role: data.role || data.user?.role || 'guru',
+        token: data.token
+    };
     localStorage.setItem('smada_user', JSON.stringify(user));
-    if (user.token) localStorage.setItem('smada_token', user.token);
+    if (data.token) localStorage.setItem('smada_token', data.token);
     return user;
 }
 
@@ -38,9 +42,7 @@ function getSessionUser() {
         const u = JSON.parse(raw);
         if (!u || !u.username) return null;
         return u;
-    } catch (_) {
-        return null;
-    }
+    } catch (_) { return null; }
 }
 
 function redirectByRole(role) {
@@ -55,7 +57,7 @@ function redirectByRole(role) {
 }
 
 // =========================================================================
-// QUERY TURSO (via Worker, butuh JWT)
+// QUERY TURSO (via Worker, kirim JWT)
 // =========================================================================
 async function queryTurso(sql, params = []) {
     const controller = new AbortController();
@@ -92,8 +94,8 @@ async function queryTurso(sql, params = []) {
         }
 
         const data = await response.json().catch(() => ({}));
+        if (Array.isArray(data)) return data;
         if (data && data.success === false && data.error) throw new Error(data.error);
-
         return data.rows || data.data || data.results || [];
     } catch (err) {
         clearTimeout(timeoutId);
@@ -151,4 +153,16 @@ function getInternalMenuItems(sessionUser) {
     items.push({ label: 'Jurnal Mengajar', icon: 'fa-book-open', url: 'jurnal.html' });
     items.push({ label: 'Laporan Publik', icon: 'fa-chart-column', url: 'laporan-publik.html' });
     return items;
+}
+
+// =========================================================================
+// GUARD: PASTIKAN SUDAH LOGIN
+// =========================================================================
+function requireLogin() {
+    const user = getSessionUser();
+    if (!user || !user.token) {
+        window.location.replace('login.html');
+        return null;
+    }
+    return user;
 }
