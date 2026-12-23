@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="js/config.js?v=jurnal_v13"></script>
+    <script src="js/password-modal.js?v=1"></script>
     <script src="js/export-excel.js?v=1"></script>
     <style>
         ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -329,6 +330,17 @@
                     <i class="fa-solid fa-power-off w-4 text-center"></i>
                     <span>Logout</span>
                 </button>
+                + `
+    <div class="border-t border-slate-800 my-1"></div>
+    <button onclick="bukaModalGantiPassword()" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-amber-300 hover:bg-amber-500/10 font-semibold transition">
+        <i class="fa-solid fa-key w-4 text-center"></i>
+        <span>Ganti Password</span>
+    </button>
+    <button onclick="logoutUser()" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-rose-400 hover:bg-rose-500/10 font-semibold transition">
+        <i class="fa-solid fa-power-off w-4 text-center"></i>
+        <span>Logout</span>
+    </button>
+`
             `;
         }
 
