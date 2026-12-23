@@ -47,15 +47,24 @@ function getSessionUser() {
 
 function redirectByRole(role) {
     const r = String(role || '').toLowerCase();
-    if (r.includes('admin') || r.includes('superadmin')) {
-        window.location.replace('admin-jurnal.html');
-    } else if (r.includes('bk') || r.includes('stp2k')) {
-        window.location.replace('bk.html');
-    } else if (r.includes('tu') || r.includes('tata_usaha') || r.includes('tatausaha')) {
-        window.location.replace('tu.html');
-    } else {
-        window.location.replace('jurnal.html');
+    // Multi-role / admin diarahkan ke hub pemilih portal
+    if (r.includes('admin') || r.includes('superadmin') || r.includes('super_admin')) {
+        window.location.replace('index.html');
+        return;
     }
+    if (r.includes('kepsek') || r.includes('kepala')) {
+        window.location.replace('kepsek-dashboard.html');
+        return;
+    }
+    if (r.includes('bk') || r.includes('stp2k')) {
+        window.location.replace('bk.html');
+        return;
+    }
+    if (r.includes('tu') || r.includes('tata_usaha') || r.includes('tatausaha')) {
+        window.location.replace('tu.html');
+        return;
+    }
+    window.location.replace('jurnal.html');
 }
 
 // =========================================================================
@@ -146,15 +155,27 @@ function getNamaHariIndo(dateStr) {
 function getInternalMenuItems(sessionUser) {
     const r = String(sessionUser?.role || '').toLowerCase();
     const items = [];
-    if (r.includes('admin') || r.includes('superadmin')) {
+
+    // Menu selalu ada untuk semua role (kecuali kepsek yang read-only di dashboard-nya)
+    const isAdmin = r.includes('admin') || r.includes('superadmin');
+    const isKepsek = r.includes('kepsek') || r.includes('kepala');
+
+    if (isAdmin) {
+        items.push({ label: 'Pilih Portal (Hub)', icon: 'fa-house', url: 'index.html' });
         items.push({ label: 'Admin Jurnal', icon: 'fa-user-shield', url: 'admin-jurnal.html' });
         items.push({ label: 'Menu BK', icon: 'fa-user-doctor', url: 'bk.html' });
         items.push({ label: 'Jurnal TU', icon: 'fa-briefcase', url: 'tu.html' });
+        items.push({ label: 'Dashboard Kepsek', icon: 'fa-chart-pie', url: 'kepsek-dashboard.html' });
+    } else if (isKepsek) {
+        items.push({ label: 'Dashboard Kepsek', icon: 'fa-chart-pie', url: 'kepsek-dashboard.html' });
+        items.push({ label: 'Laporan Publik', icon: 'fa-chart-column', url: 'laporan-publik.html' });
+        return items; // Kepsek tidak perlu menu input guru/bk/tu
     } else if (r.includes('bk') || r.includes('stp2k')) {
         items.push({ label: 'Menu BK', icon: 'fa-user-doctor', url: 'bk.html' });
     } else if (r.includes('tu') || r.includes('tata_usaha') || r.includes('tatausaha')) {
         items.push({ label: 'Jurnal TU', icon: 'fa-briefcase', url: 'tu.html' });
     }
+
     items.push({ label: 'Jurnal Mengajar', icon: 'fa-book-open', url: 'jurnal.html' });
     items.push({ label: 'Laporan Publik', icon: 'fa-chart-column', url: 'laporan-publik.html' });
     return items;
