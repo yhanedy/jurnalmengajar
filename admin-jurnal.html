@@ -7,7 +7,9 @@
     <script src="js/security-guard.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="js/config.js?v=adminjurnal_v12"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="js/config.js?v=adminjurnal_v13"></script>
+    <script src="js/export-excel.js?v=1"></script>
 </head>
 <body class="bg-slate-100 font-sans text-slate-800 min-h-screen flex flex-col justify-between">
 
@@ -25,16 +27,15 @@
                 <span class="hidden sm:inline">Input Jurnal</span>
             </a>
 
-            <div class="relative" id="adminRoleSwitcherWrapper">
-                <button type="button" onclick="toggleAdminRoleMenu()" class="bg-yellow-400 hover:bg-yellow-500 text-blue-950 font-black text-xs px-3 py-2 rounded-xl transition flex items-center gap-1.5 shadow cursor-pointer">
-                    <i class="fa-solid fa-grid-2"></i>
-                    <span class="hidden sm:inline">Pindah Portal</span>
-                    <i class="fa-solid fa-chevron-down text-[10px]"></i>
+            <div class="relative" id="menuWrapper">
+                <button type="button" onclick="toggleMenu()" class="bg-yellow-400 hover:bg-yellow-500 text-blue-950 font-black text-xs px-3 py-2 rounded-xl transition flex items-center gap-1.5 shadow cursor-pointer">
+                    <i class="fa-solid fa-bars"></i>
+                    <span class="hidden sm:inline">Menu</span>
                 </button>
-                <div id="adminRoleSwitcherDropdown" class="hidden absolute right-0 mt-2 w-52 bg-white border-2 border-slate-200 rounded-2xl shadow-2xl py-1.5 z-50 text-xs text-slate-800"></div>
+                <div id="menuDropdown" class="hidden absolute right-0 mt-2 w-52 bg-white border-2 border-slate-200 rounded-2xl shadow-2xl py-1.5 z-50 text-xs text-slate-800"></div>
             </div>
 
-            <button onclick="logoutAdmin()" title="Keluar" class="bg-red-600 hover:bg-red-700 text-white font-bold p-2 rounded-xl transition shadow cursor-pointer">
+            <button onclick="logoutUser()" title="Keluar" class="bg-red-600 hover:bg-red-700 text-white font-bold p-2 rounded-xl transition shadow cursor-pointer">
                 <i class="fa-solid fa-power-off text-sm"></i>
             </button>
         </div>
@@ -69,14 +70,19 @@
             <!-- SUB-TAB 1: DETEKSI KELAS KOSONG -->
             <div id="admBelumKbm" class="admin-subcontent space-y-4">
                 <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2">
-                    <div class="flex justify-between items-center">
+                    <div class="flex justify-between items-center flex-wrap gap-2">
                         <label class="text-xs font-black uppercase text-blue-950 flex items-center gap-1.5">
                             <i class="fa-solid fa-clock text-blue-900"></i>
                             <span>Pilih Jam Ke- (Klik Angka 1 - 10):</span>
                         </label>
-                        <button onclick="muatDeteksiBelumKbm()" class="bg-blue-950 hover:bg-blue-900 text-white px-3 py-1 text-[11px] rounded-lg font-black transition flex items-center gap-1 shadow cursor-pointer">
-                            <i class="fa-solid fa-arrows-rotate text-yellow-300"></i> Refresh
-                        </button>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="eksporExcelDeteksiKelas()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1 text-[11px] rounded-lg font-black transition flex items-center gap-1 shadow cursor-pointer">
+                                <i class="fa-solid fa-file-excel"></i> Export Excel
+                            </button>
+                            <button onclick="muatDeteksiBelumKbm()" class="bg-blue-950 hover:bg-blue-900 text-white px-3 py-1 text-[11px] rounded-lg font-black transition flex items-center gap-1 shadow cursor-pointer">
+                                <i class="fa-solid fa-arrows-rotate text-yellow-300"></i> Refresh
+                            </button>
+                        </div>
                     </div>
                     <div id="grid-filter-jam" class="grid grid-cols-2 sm:grid-cols-5 md:grid-cols-10 gap-2"></div>
                 </div>
@@ -85,6 +91,11 @@
 
             <!-- SUB-TAB 2: PLOTTING MAPEL GURU -->
             <div id="admPlotting" class="admin-subcontent hidden space-y-3">
+                <div class="flex justify-end">
+                    <button onclick="eksporExcelPlotting()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 text-[11px] rounded-lg font-black transition flex items-center gap-1 shadow cursor-pointer">
+                        <i class="fa-solid fa-file-excel"></i> Export Excel
+                    </button>
+                </div>
                 <div class="overflow-x-auto max-h-[520px] border-2 border-slate-200 rounded-xl shadow-inner">
                     <table class="w-full text-left text-xs text-slate-700">
                         <thead class="bg-blue-950 text-white uppercase font-black sticky top-0 shadow">
@@ -105,7 +116,7 @@
             <div id="admJadwalPengaturan" class="admin-subcontent hidden space-y-6">
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
-                        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                        <div class="flex items-center justify-between border-b border-slate-200 pb-3 flex-wrap gap-2">
                             <div>
                                 <h3 class="font-black text-sm text-blue-950 flex items-center gap-2">
                                     <i class="fa-solid fa-hourglass-half text-blue-900"></i>
@@ -113,15 +124,20 @@
                                 </h3>
                                 <p class="text-[11px] text-slate-500 font-semibold">Format contoh: Jam 1 : 07:15 - 07:55</p>
                             </div>
-                            <button type="button" onclick="simpanSemuaJamPelajaran()" id="btnSimpanJam" class="bg-blue-950 hover:bg-blue-900 text-white font-black text-xs px-4 py-2 rounded-xl shadow transition flex items-center gap-1.5 cursor-pointer">
-                                <i class="fa-solid fa-floppy-disk text-yellow-300"></i> Simpan Jam
-                            </button>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="eksporExcelJamPelajaran()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs px-3 py-2 rounded-xl shadow transition flex items-center gap-1.5 cursor-pointer">
+                                    <i class="fa-solid fa-file-excel"></i> Excel
+                                </button>
+                                <button type="button" onclick="simpanSemuaJamPelajaran()" id="btnSimpanJam" class="bg-blue-950 hover:bg-blue-900 text-white font-black text-xs px-4 py-2 rounded-xl shadow transition flex items-center gap-1.5 cursor-pointer">
+                                    <i class="fa-solid fa-floppy-disk text-yellow-300"></i> Simpan
+                                </button>
+                            </div>
                         </div>
                         <div id="containerInputJamPelajaran" class="space-y-2.5"></div>
                     </div>
 
                     <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
-                        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                        <div class="flex items-center justify-between border-b border-slate-200 pb-3 flex-wrap gap-2">
                             <div>
                                 <h3 class="font-black text-sm text-blue-950 flex items-center gap-2">
                                     <i class="fa-solid fa-clipboard-user text-amber-600"></i>
@@ -129,9 +145,14 @@
                                 </h3>
                                 <p class="text-[11px] text-slate-500 font-semibold">Pisahkan nama guru piket dengan tanda koma (,) atau baris baru.</p>
                             </div>
-                            <button type="button" onclick="simpanSemuaJadwalPiket()" id="btnSimpanPiket" class="bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs px-4 py-2 rounded-xl shadow transition flex items-center gap-1.5 cursor-pointer">
-                                <i class="fa-solid fa-floppy-disk text-yellow-300"></i> Simpan Piket
-                            </button>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="eksporExcelJadwalPiket()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs px-3 py-2 rounded-xl shadow transition flex items-center gap-1.5 cursor-pointer">
+                                    <i class="fa-solid fa-file-excel"></i> Excel
+                                </button>
+                                <button type="button" onclick="simpanSemuaJadwalPiket()" id="btnSimpanPiket" class="bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs px-4 py-2 rounded-xl shadow transition flex items-center gap-1.5 cursor-pointer">
+                                    <i class="fa-solid fa-floppy-disk text-yellow-300"></i> Simpan
+                                </button>
+                            </div>
                         </div>
 
                         <div class="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
@@ -196,6 +217,6 @@
         <p>&copy; yhanedy@2026 SMAN 2 Karanganyar. All rights reserved.</p>
     </footer>
 
-    <script src="js/admin-jurnal.js?v=adminjurnal_v12"></script>
+    <script src="js/admin-jurnal.js?v=adminjurnal_v13"></script>
 </body>
 </html>
