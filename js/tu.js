@@ -1,24 +1,17 @@
 /**
  * ============================================================================
- * JURNAL TU - SMAN 2 KARANGANYAR
- * - 2 sesi: Pagi (06:00-11:00) & Siang (11:00-16:00)
- * - Tanggal bisa dimundurkan (input date)
- * - Foto upload ke Google Drive (GAS)
- * - Ekspor PDF dengan foto
+ * JURNAL TU - SMAN 2 KARANGANYAR (REVISI v2)
  * ============================================================================
  */
 
 const GAS_UPLOAD_URL = "https://script.google.com/macros/s/AKfycbz4inApesetc3y14EJrgWUU-b_l9pKn8l0VVB6_mg2mJfjJS8XL4Gvjj45h29cvcggywA/exec";
 
 let currentUserSession = null;
-let fotoPagiBase64 = null;
-let fotoSiangBase64 = null;
+let fotoPagiFile = null;
+let fotoSiangFile = null;
 let listJurnalTuHariIni = [];
 let lastPdfRecordsTu = [];
 
-// ============================================================================
-// INIT
-// ============================================================================
 window.addEventListener('load', async function() {
     currentUserSession = requireLogin();
     if (!currentUserSession) return;
@@ -60,9 +53,6 @@ async function pastikanTabelJurnalTu() {
     } catch (_) {}
 }
 
-// ============================================================================
-// MENU INTERNAL
-// ============================================================================
 function renderMenuTu() {
     const container = document.getElementById('menuDropdown');
     if (!container || !currentUserSession) return;
@@ -74,6 +64,10 @@ function renderMenuTu() {
         </a>
     `).join('') + `
         <div class="border-t border-slate-800 my-1"></div>
+        <button onclick="bukaModalGantiPassword()" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-amber-300 hover:bg-amber-500/10 font-semibold transition">
+            <i class="fa-solid fa-key w-4 text-center"></i>
+            <span>Ganti Password</span>
+        </button>
         <button onclick="logoutUser()" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-rose-400 hover:bg-rose-500/10 font-semibold transition">
             <i class="fa-solid fa-power-off w-4 text-center"></i>
             <span>Logout</span>
@@ -94,9 +88,6 @@ document.addEventListener('click', (e) => {
     }
 });
 
-// ============================================================================
-// TANGGAL
-// ============================================================================
 function onTanggalChanged() {
     updateDisplayTanggalBesar();
     muatJurnalTu();
@@ -113,36 +104,40 @@ function updateDisplayTanggalBesar() {
 }
 
 // ============================================================================
-// FOTO PREVIEW & UPLOAD GAS
+// PILIH FOTO (TANPA PREVIEW) — hanya simpan file & ubah label tombol
 // ============================================================================
-function previewFoto(event, sesi) {
-    const input = event.target;
-    if (!input.files || !input.files[0]) return;
-    const reader = new FileReader();
-    reader.onload = function(e) {
-        const img = new Image();
-        img.src = e.target.result;
-        img.onload = function() {
-            const maxW = 800, maxH = 800;
-            let w = img.width, h = img.height;
-            if (w > h) { if (w > maxW) { h = Math.round(h * maxW / w); w = maxW; } }
-            else { if (h > maxH) { w = Math.round(w * maxH / h); h = maxH; } }
-            const canvas = document.createElement('canvas');
-            canvas.width = w; canvas.height = h;
-            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-            const b64 = canvas.toDataURL('image/jpeg', 0.7);
-            if (sesi === 'pagi') {
-                fotoPagiBase64 = b64;
-                document.getElementById('previewPagi').src = b64;
-                document.getElementById('previewPagiContainer').classList.remove('hidden');
-            } else {
-                fotoSiangBase64 = b64;
-                document.getElementById('previewSiang').src = b64;
-                document.getElementById('previewSiangContainer').classList.remove('hidden');
-            }
+function pilihFoto(event, sesi) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (sesi === 'pagi') {
+        fotoPagiFile = file;
+        document.getElementById('labelFotoPagi').textContent = `FOTO DIPILIH: ${file.name.substring(0, 24)}...`;
+    } else {
+        fotoSiangFile = file;
+        document.getElementById('labelFotoSiang').textContent = `FOTO DIPILIH: ${file.name.substring(0, 24)}...`;
+    }
+}
+
+function fileToCompressedBase64(file, maxSize = 800, quality = 0.7) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+                let w = img.width, h = img.height;
+                if (w > h) { if (w > maxSize) { h = Math.round(h * maxSize / w); w = maxSize; } }
+                else { if (h > maxSize) { w = Math.round(w * maxSize / h); h = maxSize; } }
+                const canvas = document.createElement('canvas');
+                canvas.width = w; canvas.height = h;
+                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                resolve(canvas.toDataURL('image/jpeg', quality));
+            };
+            img.onerror = () => reject(new Error('Gagal memuat gambar.'));
+            img.src = e.target.result;
         };
-    };
-    reader.readAsDataURL(input.files[0]);
+        reader.onerror = () => reject(new Error('Gagal membaca file.'));
+        reader.readAsDataURL(file);
+    });
 }
 
 async function uploadFotoKeGoogleDrive(base64Data, sesi, tanggal) {
@@ -168,7 +163,7 @@ async function uploadFotoKeGoogleDrive(base64Data, sesi, tanggal) {
 }
 
 // ============================================================================
-// SIMPAN JURNAL TU (per sesi)
+// SIMPAN JURNAL TU
 // ============================================================================
 async function simpanJurnalTu(sesi) {
     const tanggal = document.getElementById('inputTanggalTu').value;
@@ -178,27 +173,27 @@ async function simpanJurnalTu(sesi) {
     const uraian = uraianEl.value.trim();
     if (!uraian) { alert(`Uraian jurnal ${sesi} tidak boleh kosong.`); return; }
 
-    const fotoBase64 = sesi === 'Pagi' ? fotoPagiBase64 : fotoSiangBase64;
+    const fileFoto = sesi === 'Pagi' ? fotoPagiFile : fotoSiangFile;
 
     try {
-        // Upload foto (jika ada)
         let fotoUrl = "";
-        if (fotoBase64) {
-            fotoUrl = await uploadFotoKeGoogleDrive(fotoBase64, sesi, tanggal);
+        if (fileFoto) {
+            const b64 = await fileToCompressedBase64(fileFoto);
+            fotoUrl = await uploadFotoKeGoogleDrive(b64, sesi, tanggal);
         }
 
-        // Cek apakah sudah ada record untuk tanggal + sesi yang sama → update
         const existing = await queryTurso(
-            'SELECT id FROM jurnal_tu WHERE tanggal = ? AND sesi = ? LIMIT 1',
+            'SELECT id, foto_url FROM jurnal_tu WHERE tanggal = ? AND sesi = ? LIMIT 1',
             [tanggal, sesi]
         );
 
         const nowWib = `${tanggal} ${getJamWIB()}`;
 
         if (existing && existing.length > 0) {
+            const finalUrl = fotoUrl || existing[0].foto_url || "";
             await queryTurso(
                 'UPDATE jurnal_tu SET uraian = ?, foto_url = ?, username_tu = ?, nama_tu = ?, created_at = ? WHERE id = ?',
-                [uraian, fotoUrl, currentUserSession.username, currentUserSession.nama || currentUserSession.username, nowWib, existing[0].id]
+                [uraian, finalUrl, currentUserSession.username, currentUserSession.nama || currentUserSession.username, nowWib, existing[0].id]
             );
         } else {
             await queryTurso(
@@ -209,16 +204,15 @@ async function simpanJurnalTu(sesi) {
 
         alert(`Jurnal ${sesi} berhasil disimpan!`);
 
-        // Reset field sesi yang disimpan
         uraianEl.value = '';
         if (sesi === 'Pagi') {
-            fotoPagiBase64 = null;
-            document.getElementById('previewPagiContainer').classList.add('hidden');
+            fotoPagiFile = null;
             document.getElementById('fotoPagi').value = '';
+            document.getElementById('labelFotoPagi').textContent = 'AMBIL FOTO PAGI';
         } else {
-            fotoSiangBase64 = null;
-            document.getElementById('previewSiangContainer').classList.add('hidden');
+            fotoSiangFile = null;
             document.getElementById('fotoSiang').value = '';
+            document.getElementById('labelFotoSiang').textContent = 'AMBIL FOTO SIANG';
         }
 
         await muatJurnalTu();
@@ -228,7 +222,7 @@ async function simpanJurnalTu(sesi) {
 }
 
 // ============================================================================
-// MUAT & RENDER LIST JURNAL TU (per tanggal)
+// MUAT LIST JURNAL TU (SINGLE QUOTE FIX)
 // ============================================================================
 async function muatJurnalTu() {
     const tanggal = document.getElementById('inputTanggalTu').value;
@@ -255,14 +249,6 @@ async function muatJurnalTu() {
     }
 }
 
-function toDriveImageUrl(rawUrl) {
-    if (!rawUrl) return '';
-    const str = String(rawUrl).trim();
-    const m = str.match(/\/d\/([a-zA-Z0-9_-]+)/) || str.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-    if (m && m[1]) return `https://lh3.googleusercontent.com/d/${m[1]}=w400`;
-    return str;
-}
-
 function renderListTu(rows) {
     const container = document.getElementById('containerListTu');
     if (!rows || rows.length === 0) {
@@ -276,35 +262,35 @@ function renderListTu(rows) {
 
     container.innerHTML = rows.map(r => {
         const info = sesiLabel(r.sesi);
-        const fotoHtml = r.foto_url
-            ? `<a href="${escapeHtml(r.foto_url)}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2">
-                 <img src="${escapeHtml(toDriveImageUrl(r.foto_url))}" alt="Foto ${r.sesi}"
-                      class="w-40 h-28 object-cover rounded-xl border border-${info.color}-500/40"
-                      onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
-                 <span style="display:none;" class="text-emerald-400 text-[10px] underline">Lihat Foto</span>
-               </a>`
-            : '<p class="mt-2 text-[11px] text-slate-500 italic">Tanpa foto.</p>';
-
+        const statusFoto = r.foto_url
+            ? `<span class="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-bold"><i class="fa-solid fa-image"></i> Foto tersimpan (tampil di PDF)</span>`
+            : `<span class="text-[10px] text-slate-500 italic">Tanpa foto</span>`;
         return `
-            <div class="bg-slate-900 border border-${info.color}-500/30 rounded-2xl p-4 flex flex-col sm:flex-row gap-4">
-                <div class="flex-1 space-y-1.5">
-                    <div class="flex items-center gap-2">
-                        <span class="bg-${info.color}-500/15 border border-${info.color}-500/40 text-${info.color}-300 text-[10px] font-black px-2 py-0.5 rounded-lg">
-                            <i class="fa-solid ${info.icon} mr-1"></i>${info.label}
-                        </span>
-                    </div>
-                    <p class="text-xs text-slate-200 whitespace-pre-line">${escapeHtml(r.uraian)}</p>
-                    <p class="text-[10px] text-slate-500 font-mono">Diinput: ${escapeHtml(r.nama_tu || r.username_tu || '-')} • ${escapeHtml(r.created_at || '')}</p>
+            <div class="bg-slate-900 border border-${info.color}-500/30 rounded-2xl p-4 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="bg-${info.color}-500/15 border border-${info.color}-500/40 text-${info.color}-300 text-[10px] font-black px-2 py-0.5 rounded-lg">
+                        <i class="fa-solid ${info.icon} mr-1"></i>${info.label}
+                    </span>
+                    ${statusFoto}
                 </div>
-                <div class="shrink-0">${fotoHtml}</div>
+                <p class="text-xs text-slate-200 whitespace-pre-line">${escapeHtml(r.uraian)}</p>
+                <p class="text-[10px] text-slate-500 font-mono">Diinput: ${escapeHtml(r.nama_tu || r.username_tu || '-')} • ${escapeHtml(r.created_at || '')}</p>
             </div>
         `;
     }).join('');
 }
 
 // ============================================================================
-// CETAK PDF DENGAN FOTO PER HARI & SESI
+// CETAK PDF DENGAN FOTO PER BARIS
 // ============================================================================
+function toDriveImageUrl(rawUrl) {
+    if (!rawUrl) return '';
+    const str = String(rawUrl).trim();
+    const m = str.match(/\/d\/([a-zA-Z0-9_-]+)/) || str.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (m && m[1]) return `https://lh3.googleusercontent.com/d/${m[1]}=w400`;
+    return str;
+}
+
 function bukaModalCetakPdf() {
     const tanggal = document.getElementById('inputTanggalTu').value || getTanggalWIB();
     document.getElementById('pdfTglMulaiTu').value = tanggal;
@@ -324,10 +310,10 @@ async function prosesGeneratePdfTu() {
 
     try {
         const rows = await queryTurso(
-    `SELECT * FROM jurnal_tu WHERE tanggal >= ? AND tanggal <= ?
-     ORDER BY tanggal ASC, CASE sesi WHEN 'Pagi' THEN 1 ELSE 2 END`,
-    [tglMulai, tglSelesai]
-    );
+            `SELECT * FROM jurnal_tu WHERE tanggal >= ? AND tanggal <= ?
+             ORDER BY tanggal ASC, CASE sesi WHEN 'Pagi' THEN 1 ELSE 2 END`,
+            [tglMulai, tglSelesai]
+        );
         lastPdfRecordsTu = rows || [];
 
         document.getElementById('pdfInfoTu').innerText = `Periode: ${tglMulai} s.d ${tglSelesai} • Petugas: ${currentUserSession.nama || currentUserSession.username}`;
@@ -338,7 +324,6 @@ async function prosesGeneratePdfTu() {
         if (!lastPdfRecordsTu.length) {
             container.innerHTML = '<p class="p-4 text-center text-slate-500 font-bold">Tidak ada data jurnal TU pada periode ini.</p>';
         } else {
-            // Kelompokkan per tanggal
             const byDate = {};
             lastPdfRecordsTu.forEach(r => {
                 if (!byDate[r.tanggal]) byDate[r.tanggal] = [];
@@ -351,8 +336,7 @@ async function prosesGeneratePdfTu() {
                     const sesiLabel = r.sesi === 'Pagi' ? 'Pagi (06:00–11:00)' : 'Siang (11:00–16:00)';
                     const imgHtml = r.foto_url
                         ? `<a href="${escapeHtml(r.foto_url)}" target="_blank" rel="noopener noreferrer">
-                             <img src="${escapeHtml(toDriveImageUrl(r.foto_url))}" alt="Bukti"
-                                  crossorigin="anonymous"
+                             <img src="${escapeHtml(toDriveImageUrl(r.foto_url))}" alt="Bukti" crossorigin="anonymous"
                                   onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
                                   style="width:110px;height:82px;object-fit:cover;border:1px solid #94a3b8;border-radius:4px;">
                              <span style="display:none;font-size:9px;color:#1d4ed8;text-decoration:underline;">Lihat Foto</span>
@@ -390,22 +374,23 @@ async function prosesGeneratePdfTu() {
             }).join('');
         }
 
-        // Tampilkan area cetak (yang biasanya tersembunyi di layar, tapi muncul saat print)
         document.getElementById('areaCetakTu').classList.remove('hidden');
         tutupModalCetakPdf();
 
-        // Beri jeda agar gambar selesai loading, lalu print
-        setTimeout(() => {
-            window.print();
-        }, 600);
+        // Tunggu gambar selesai load (maks 3 detik) sebelum print
+        const imgs = Array.from(document.querySelectorAll('#areaCetakTu img'));
+        await Promise.all(imgs.map(img => new Promise(resolve => {
+            if (img.complete) return resolve();
+            img.onload = resolve;
+            img.onerror = resolve;
+            setTimeout(resolve, 3000);
+        })));
+        setTimeout(() => window.print(), 300);
     } catch (err) {
         alert('Gagal generate PDF: ' + err.message);
     }
 }
 
-// ============================================================================
-// EXPORT EXCEL
-// ============================================================================
 function eksporExcelTu() {
     if (!listJurnalTuHariIni || listJurnalTuHariIni.length === 0) {
         alert('Tidak ada data untuk diexport.');
@@ -413,13 +398,7 @@ function eksporExcelTu() {
     }
     const headers = ['No', 'Tanggal', 'Sesi', 'Uraian', 'Foto URL', 'Petugas', 'Waktu Input'];
     const rows = listJurnalTuHariIni.map((r, idx) => [
-        idx + 1,
-        r.tanggal,
-        r.sesi,
-        r.uraian,
-        r.foto_url || '-',
-        r.nama_tu || r.username_tu || '-',
-        r.created_at || '-'
+        idx + 1, r.tanggal, r.sesi, r.uraian, r.foto_url || '-', r.nama_tu || r.username_tu || '-', r.created_at || '-'
     ]);
     exportToExcel('Jurnal_TU', 'Jurnal TU', headers, rows);
 }
