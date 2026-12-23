@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laporan Rahasia / Pengaduan - SMAN 2 Karanganyar</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="min-h-screen bg-gradient-to-br from-purple-950 via-slate-900 to-indigo-950 text-slate-100 font-sans flex flex-col justify-between p-4 sm:p-6">
+
+    <main class="max-w-xl w-full mx-auto my-auto">
+        <div class="bg-white/10 backdrop-blur-xl border border-purple-400/30 rounded-3xl shadow-2xl p-6 sm:p-8 space-y-5">
+
+            <div class="text-center space-y-2">
+                <img src="https://lh3.googleusercontent.com/d/1YQYf0kgtLInAzpSJKJ_3Da86dIoVXU6n"
+                     onError="this.onerror=null;this.src='https://placehold.co/100x100/4c1d95/ffffff?text=SMADA'"
+                     class="w-16 h-16 mx-auto object-contain drop-shadow" alt="Logo SMADA">
+                <h1 class="text-lg sm:text-xl font-black text-white">LAPORAN RAHASIA SISWA</h1>
+                <p class="text-xs text-purple-200 font-semibold">SMAN 2 Karanganyar &bull; Kanal Pengaduan & Bimbingan Konseling</p>
+                <div class="bg-purple-500/15 border border-purple-400/40 rounded-2xl px-3 py-2 text-[11px] text-purple-100 font-medium mt-2">
+                    <i class="fa-solid fa-lock mr-1 text-purple-300"></i>
+                    Identitas Anda dilindungi. Pilih mode <b>Anonim</b> agar nama/NISN tidak dicatat.
+                </div>
+            </div>
+
+            <form id="formLaporanAnonim" class="space-y-3 text-xs">
+                <!-- Mode anonim -->
+                <div class="bg-white/5 border border-purple-400/20 rounded-2xl p-3 flex items-center justify-between">
+                    <div>
+                        <p class="font-black text-white text-xs">Kirim sebagai Anonim</p>
+                        <p class="text-[10px] text-purple-200/80">Nama, NISN, dan kelas Anda tidak disimpan.</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="modeAnonim" checked onchange="toggleIdentitas()" class="sr-only peer">
+                        <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-500"></div>
+                    </label>
+                </div>
+
+                <!-- Identitas (tampil jika tidak anonim) -->
+                <div id="identitasBox" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div>
+                        <label class="block font-bold text-purple-200 mb-1">Nama</label>
+                        <input type="text" id="lapNama" placeholder="Nama Anda" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-purple-400/30 text-white outline-none focus:border-purple-400">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-purple-200 mb-1">NISN</label>
+                        <input type="text" id="lapNisn" placeholder="NISN" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-purple-400/30 text-white outline-none focus:border-purple-400">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-purple-200 mb-1">Kelas</label>
+                        <input type="text" id="lapKelas" placeholder="X-1" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-purple-400/30 text-white outline-none focus:border-purple-400">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                        <label class="block font-bold text-purple-200 mb-1">Kategori Laporan</label>
+                        <select id="lapKategori" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-purple-400/30 text-white outline-none focus:border-purple-400">
+                            <option value="Bullying / Perundungan">Bullying / Perundungan</option>
+                            <option value="Kekerasan Fisik">Kekerasan Fisik</option>
+                            <option value="Kekerasan Verbal">Kekerasan Verbal</option>
+                            <option value="Pelecehan Seksual">Pelecehan Seksual</option>
+                            <option value="Narkoba / Zat Adiktif">Narkoba / Zat Adiktif</option>
+                            <option value="Pelanggaran Tata Tertib">Pelanggaran Tata Tertib</option>
+                            <option value="Masalah Keluarga / Pribadi">Masalah Keluarga / Pribadi</option>
+                            <option value="Konseling Akademik">Konseling Akademik</option>
+                            <option value="Lainnya">Lainnya</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-purple-200 mb-1">Tanggal Kejadian</label>
+                        <input type="date" id="lapTanggal" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-purple-400/30 text-white outline-none focus:border-purple-400">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-purple-200 mb-1">Tempat Kejadian</label>
+                    <input type="text" id="lapTempat" placeholder="Contoh: Kantin, Kelas X-2, Lapangan..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-purple-400/30 text-white outline-none focus:border-purple-400">
+                </div>
+
+                <div>
+                    <label class="block font-bold text-purple-200 mb-1">Kronologi / Isi Laporan <span class="text-rose-400">*</span></label>
+                    <textarea id="lapKronologi" rows="5" required placeholder="Ceritakan kejadian secara jelas: siapa, apa, kapan, di mana, bagaimana..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-purple-400/30 text-white outline-none focus:border-purple-400"></textarea>
+                </div>
+
+                <div id="lapError" class="hidden bg-rose-500/15 border border-rose-400/40 text-rose-200 text-xs font-bold px-3 py-2 rounded-xl">
+                    <i class="fa-solid fa-circle-exclamation mr-1"></i> <span id="lapErrorText"></span>
+                </div>
+                <div id="lapSuccess" class="hidden bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-xs font-bold px-3 py-2 rounded-xl">
+                    <i class="fa-solid fa-circle-check mr-1"></i> <span id="lapSuccessText"></span>
+                </div>
+
+                <button type="submit" id="btnKirimLaporan"
+                    class="w-full py-3 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 text-white font-black rounded-xl text-sm shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    <span>KIRIM LAPORAN RAHASIA</span>
+                </button>
+            </form>
+
+            <div class="text-center text-[10px] text-purple-300/70 font-medium pt-1">
+                Laporan langsung masuk ke Guru BK. Identitas Anda tidak akan dibuka tanpa persetujuan.
+            </div>
+        </div>
+    </main>
+
+    <footer class="text-center text-[10px] text-purple-300/60 py-3">
+        &copy; yhanedy@2026 SMAN 2 Karanganyar &bull; Kanal Laporan Rahasia
+    </footer>
+
+    <script>
+        // URL Worker API (sama seperti di config.js — endpoint /api/laporan)
+        const API_LAPORAN_URL = "https://smada-api-gateway.yhanedy.workers.dev/api/laporan";
+
+        // Set tanggal default hari ini (WIB)
+        (function initTanggal() {
+            const todayWib = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' }).format(new Date());
+            document.getElementById('lapTanggal').value = todayWib;
+        })();
+
+        function toggleIdentitas() {
+            const isAnonim = document.getElementById('modeAnonim').checked;
+            document.getElementById('identitasBox').classList.toggle('hidden', isAnonim);
+        }
+
+        document.getElementById('formLaporanAnonim').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btnKirimLaporan');
+            const errBox = document.getElementById('lapError');
+            const errText = document.getElementById('lapErrorText');
+            const okBox = document.getElementById('lapSuccess');
+            const okText = document.getElementById('lapSuccessText');
+
+            errBox.classList.add('hidden');
+            okBox.classList.add('hidden');
+
+            const isAnonim = document.getElementById('modeAnonim').checked;
+            const kronologi = document.getElementById('lapKronologi').value.trim();
+            if (!kronologi) {
+                errText.textContent = 'Kronologi / isi laporan wajib diisi.';
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            const payload = {
+                kategori: document.getElementById('lapKategori').value,
+                tanggal: document.getElementById('lapTanggal').value,
+                tempat: document.getElementById('lapTempat').value.trim() || '-',
+                kronologi: kronologi,
+                anonim: isAnonim,
+                nama: isAnonim ? 'Anonim (Rahasia)' : document.getElementById('lapNama').value.trim() || 'Siswa',
+                nisn: isAnonim ? 'ANONIM' : document.getElementById('lapNisn').value.trim() || 'SISWA',
+                kelas: isAnonim ? '-' : document.getElementById('lapKelas').value.trim() || '-'
+            };
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Mengirim...</span>';
+
+            try {
+                const res = await fetch(API_LAPORAN_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) {
+                    throw new Error(data.error || `Gagal mengirim (${res.status})`);
+                }
+                okText.textContent = 'Laporan berhasil dikirim ke Guru BK. Terima kasih.';
+                okBox.classList.remove('hidden');
+                document.getElementById('formLaporanAnonim').reset();
+                document.getElementById('modeAnonim').checked = true;
+                toggleIdentitas();
+                const todayWib = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' }).format(new Date());
+                document.getElementById('lapTanggal').value = todayWib;
+            } catch (err) {
+                errText.textContent = err.message || 'Gagal mengirim laporan.';
+                errBox.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> <span>KIRIM LAPORAN RAHASIA</span>';
+            }
+        });
+    </script>
+</body>
+</html>
