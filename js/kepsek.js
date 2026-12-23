@@ -503,4 +503,110 @@ function bukaDetailPresensiKategori(kategori) {
             <div class="bg-white/5 rounded-xl p-3 border border-blue-400/20 flex justify-between items-center gap-2">
                 <div class="min-w-0">
                     <p class="text-xs font-bold text-white truncate">${escapeHtml(item.nama)}</p>
-                    <p class="text-[10px] font-mono text-cyan-300">${escapeHtml(item.kelas)} • ${escapeHtml(item.nisn
+                    <p class="text-[10px] font-mono text-cyan-300">${escapeHtml(item.kelas)} • ${escapeHtml(item.nisn)}</p>
+                    <p class="text-[10px] text-blue-200/70 mt-0.5">${escapeHtml(item.catatan || '-')}</p>
+                </div>
+                <span class="text-[10px] font-black px-2 py-1 rounded-lg bg-cyan-400/15 text-cyan-200 border border-cyan-400/30 shrink-0">${escapeHtml(item.statusLabel)}</span>
+            </div>
+        `
+    );
+}
+
+// ============================================================================
+// DRILL-DOWN: PELANGGARAN & ANONIM
+// ============================================================================
+function bukaDetailPelanggaranDanAnonim(mode) {
+    const tgl = document.getElementById('kepsek-filter-tanggal')?.value || getTanggalWIB();
+    if (mode === 'PELANGGARAN' || mode === 'ALL') {
+        const list = globalKedisiplinan.filter(k => String(k.created_at || '').slice(0, 10) === tgl);
+        bukaModalDetailKepsek(
+            'Catatan BK',
+            `Pelanggaran / Kedisiplinan (${list.length})`,
+            list,
+            item => `
+                <div class="bg-rose-500/10 rounded-xl p-3 border border-rose-400/25">
+                    <p class="text-[10px] font-mono text-rose-300">${escapeHtml(item.created_at || '')} • NISN: ${escapeHtml(item.nisn || '-')}</p>
+                    <p class="text-xs text-white font-semibold mt-1">${escapeHtml(item.catatan_pelanggaran || '-')}</p>
+                    ${item.penanganan_bk ? `<p class="text-[11px] text-emerald-300 mt-1">Penanganan: ${escapeHtml(item.penanganan_bk)}</p>` : ''}
+                </div>
+            `
+        );
+        if (mode === 'ALL') return;
+    }
+
+    if (mode === 'ANONIM' || mode === 'ALL') {
+        const list = globalLaporanAnonim.filter(l => String(l.created_at || '').slice(0, 10) === tgl);
+        bukaModalDetailKepsek(
+            'Aduan Anonim',
+            `Laporan Masuk (${list.length})`,
+            list,
+            item => `
+                <div class="bg-purple-500/10 rounded-xl p-3 border border-purple-400/25">
+                    <p class="text-[10px] font-mono text-purple-300">${escapeHtml(item.created_at || '')} • ${escapeHtml(item.kategori || 'Umum')}</p>
+                    <p class="text-xs text-white font-semibold mt-1">${escapeHtml(item.isi_laporan || '-')}</p>
+                    ${item.tempat_kejadian ? `<p class="text-[11px] text-blue-200/80 mt-1">Tempat: ${escapeHtml(item.tempat_kejadian)}</p>` : ''}
+                </div>
+            `
+        );
+    }
+}
+
+// ============================================================================
+// DRILL-DOWN: KELAS
+// ============================================================================
+function bukaDetailKelasKepsek(namaKelas) {
+    const info = globalRekapStatusKelas[namaKelas];
+    if (!info) return;
+    const jurnalKelas = globalJurnalHariIni.filter(j => normalizeKelas(j.kelas).toUpperCase() === namaKelas.toUpperCase());
+
+    const html = `
+        <div class="space-y-3">
+            <div class="bg-emerald-500/10 border border-emerald-400/30 rounded-2xl p-3 text-xs">
+                <p class="font-black text-emerald-300 mb-1">Ringkasan Kelas ${escapeHtml(namaKelas)}</p>
+                <div class="grid grid-cols-4 gap-2 text-center font-mono text-[11px]">
+                    <div><span class="block text-emerald-300 font-black">${info.hadir}</span>Hadir</div>
+                    <div><span class="block text-amber-300 font-black">${info.terlambat}</span>Telat</div>
+                    <div><span class="block text-rose-300 font-black">${info.alpha}</span>Alpha</div>
+                    <div><span class="block text-sky-300 font-black">${info.si}</span>S/I/D</div>
+                </div>
+            </div>
+            <div class="bg-blue-500/10 border border-blue-400/30 rounded-2xl p-3 text-xs space-y-2">
+                <p class="font-black text-cyan-300">Jurnal Guru di Kelas Ini (${jurnalKelas.length})</p>
+                ${jurnalKelas.length ? jurnalKelas.map(j => `
+                    <div class="bg-white/5 rounded-xl p-2.5 border border-blue-400/20">
+                        <p class="text-[10px] font-mono text-cyan-300">${escapeHtml(j.nama_guru || j.username_guru || '-')} • ${escapeHtml(j.mapel || '-')} • Jam ${escapeHtml(j.jam_ke || '-')}</p>
+                        <p class="text-xs text-white font-semibold mt-1">${escapeHtml(j.materi || '-')}</p>
+                    </div>
+                `).join('') : '<p class="text-blue-200/70 italic">Belum ada jurnal untuk kelas ini pada tanggal terpilih.</p>'}
+            </div>
+        </div>
+    `;
+
+    document.getElementById('modal-detail-subtitle').textContent = 'Monitoring Kelas';
+    document.getElementById('modal-detail-title').textContent = `Kelas ${namaKelas}`;
+    document.getElementById('modal-search-input').value = '';
+    document.getElementById('modal-detail-count').textContent = '';
+    document.getElementById('modal-detail-body').innerHTML = html;
+    document.getElementById('modalDetailKepsek').classList.remove('hidden');
+}
+
+// ============================================================================
+// DRILL-DOWN: SEMUA JURNAL HARI INI
+// ============================================================================
+function bukaDetailSemuaJurnalHariIni() {
+    bukaModalDetailKepsek(
+        'Jurnal KBM',
+        `Semua Jurnal Terisi (${globalJurnalHariIni.length})`,
+        globalJurnalHariIni,
+        item => `
+            <div class="bg-white/5 rounded-xl p-3 border border-blue-400/20">
+                <div class="flex justify-between text-[10px] font-mono text-cyan-300">
+                    <span>${escapeHtml(item.kelas || '-')} • ${escapeHtml(item.mapel || '-')}</span>
+                    <span>${escapeHtml(item.created_at || '')}</span>
+                </div>
+                <p class="text-xs font-bold text-white mt-1">${escapeHtml(item.nama_guru || item.username_guru || '-')}</p>
+                <p class="text-[11px] text-blue-200/80 mt-1">${escapeHtml(item.materi || '-')}</p>
+            </div>
+        `
+    );
+}
