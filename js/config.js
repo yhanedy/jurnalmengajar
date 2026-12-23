@@ -45,15 +45,21 @@ function getSessionUser() {
     } catch (_) { return null; }
 }
 
-function redirectByRole(role) {
-    const r = String(role || '').toLowerCase();
+function getInternalMenuItems(sessionUser) {
+    const r = String(sessionUser?.role || '').toLowerCase();
+    const items = [];
     if (r.includes('admin') || r.includes('superadmin')) {
-        window.location.replace('admin-jurnal.html');
+        items.push({ label: 'Admin Jurnal', icon: 'fa-user-shield', url: 'admin-jurnal.html' });
+        items.push({ label: 'Menu BK', icon: 'fa-user-doctor', url: 'bk.html' });
+        items.push({ label: 'Jurnal TU', icon: 'fa-briefcase', url: 'tu.html' });
     } else if (r.includes('bk') || r.includes('stp2k')) {
-        window.location.replace('bk.html');
-    } else {
-        window.location.replace('jurnal.html');
+        items.push({ label: 'Menu BK', icon: 'fa-user-doctor', url: 'bk.html' });
+    } else if (r.includes('tu') || r.includes('tata_usaha') || r.includes('tatausaha')) {
+        items.push({ label: 'Jurnal TU', icon: 'fa-briefcase', url: 'tu.html' });
     }
+    items.push({ label: 'Jurnal Mengajar', icon: 'fa-book-open', url: 'jurnal.html' });
+    items.push({ label: 'Laporan Publik', icon: 'fa-chart-column', url: 'laporan-publik.html' });
+    return items;
 }
 
 // =========================================================================
