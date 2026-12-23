@@ -1,6 +1,6 @@
 /**
  * Helper ekspor Excel via SheetJS (XLSX)
- * Pastikan XLSX sudah termuat di halaman (CDN):
+ * Pastikan XLSX sudah termuat di halaman:
  * <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
  */
 function exportToExcel(filename, sheetName, headers, rows) {
@@ -11,7 +11,6 @@ function exportToExcel(filename, sheetName, headers, rows) {
     const wsData = [headers, ...rows];
     const ws = XLSX.utils.aoa_to_sheet(wsData);
 
-    // Auto column width
     ws['!cols'] = headers.map((h, i) => {
         const maxLen = Math.max(
             String(h).length,
