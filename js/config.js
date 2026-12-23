@@ -1,23 +1,70 @@
 // =========================================================================
-// KONFIGURASI API GATEWAY CLOUDFLARE WORKER (SPLIT READ/WRITE EDITION)
+// KONFIGURASI API GATEWAY SMADA (JURNAL KBM EDITION)
 // =========================================================================
-const API_WORKER_URL = "https://smada-api-gateway.yhanedy.workers.dev/api/query";
-const PORTAL_UTAMA_BASE = "https://yhanedy.github.io/presensi-smandakra";
-const PORTAL_SSO_URL = `${PORTAL_UTAMA_BASE}/index.html`;
+const API_WORKER_BASE = "https://smada-api-gateway.yhanedy.workers.dev/api";
+const API_WORKER_URL = `${API_WORKER_BASE}/query`;
+const API_LOGIN_URL = `${API_WORKER_BASE}/login`;
+const API_PUBLIC_LAPORAN_URL = `${API_WORKER_BASE}/public/laporan`;
 
+// =========================================================================
+// AUTH: LOGIN / LOGOUT
+// =========================================================================
+async function loginUser(username, password) {
+    const res = await fetch(API_LOGIN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+        throw new Error(data.error || `Login gagal (${res.status})`);
+    }
+    const user = data.user;
+    localStorage.setItem('smada_user', JSON.stringify(user));
+    if (user.token) localStorage.setItem('smada_token', user.token);
+    return user;
+}
+
+function logoutUser() {
+    localStorage.removeItem('smada_user');
+    localStorage.removeItem('smada_token');
+    window.location.replace('login.html');
+}
+
+function getSessionUser() {
+    const raw = localStorage.getItem('smada_user');
+    if (!raw || raw === 'null' || raw === 'undefined') return null;
+    try {
+        const u = JSON.parse(raw);
+        if (!u || !u.username) return null;
+        return u;
+    } catch (_) {
+        return null;
+    }
+}
+
+function redirectByRole(role) {
+    const r = String(role || '').toLowerCase();
+    if (r.includes('admin') || r.includes('superadmin')) {
+        window.location.replace('admin-jurnal.html');
+    } else if (r.includes('bk') || r.includes('stp2k')) {
+        window.location.replace('bk.html');
+    } else {
+        window.location.replace('jurnal.html');
+    }
+}
+
+// =========================================================================
+// QUERY TURSO (via Worker, butuh JWT)
+// =========================================================================
 async function queryTurso(sql, params = []) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 30000);
 
     let token = localStorage.getItem('smada_token') || '';
     if (!token) {
-        const userSession = localStorage.getItem('smada_user');
-        if (userSession) {
-            try {
-                const user = JSON.parse(userSession);
-                token = user.token || '';
-            } catch (_) {}
-        }
+        const user = getSessionUser();
+        token = user?.token || '';
     }
 
     try {
@@ -33,33 +80,25 @@ async function queryTurso(sql, params = []) {
 
         clearTimeout(timeoutId);
 
+        if (response.status === 401) {
+            alert('Sesi Anda telah berakhir. Silakan login ulang.');
+            logoutUser();
+            return [];
+        }
+
         if (!response.ok) {
-            if (response.status === 401) {
-                alert("Sesi Anda telah berakhir. Silakan login ulang.");
-                localStorage.removeItem('smada_user');
-                localStorage.removeItem('smada_token');
-                window.location.replace(PORTAL_SSO_URL);
-                return [];
-            }
             const errJson = await response.json().catch(() => ({}));
             throw new Error(errJson.error || `Server Error (${response.status})`);
         }
 
         const data = await response.json().catch(() => ({}));
-        if (data && data.success === false && data.error) {
-            throw new Error(data.error);
-        }
+        if (data && data.success === false && data.error) throw new Error(data.error);
 
-        if (Array.isArray(data)) return data;
-        if (data.rows && Array.isArray(data.rows)) return data.rows;
-        if (data.results && Array.isArray(data.results)) return data.results;
-        if (data.data && Array.isArray(data.data)) return data.data;
-        return [];
+        return data.rows || data.data || data.results || [];
     } catch (err) {
         clearTimeout(timeoutId);
-        console.error("Gagal terhubung ke API Backend:", err);
-        if (err.name === 'AbortError') throw new Error("Koneksi terputus (Timeout). Sinyal internet lemah.");
-        if (err.message && err.message.includes('Failed to fetch')) throw new Error("Gagal terhubung ke server.");
+        console.error('Gagal terhubung ke API:', err);
+        if (err.name === 'AbortError') throw new Error('Koneksi terputus (Timeout).');
         throw err;
     }
 }
@@ -67,7 +106,7 @@ async function queryTurso(sql, params = []) {
 const apiQuery = queryTurso;
 
 // =========================================================================
-// HELPER WAKTU WIB & NAVIGASI LINTAS ROLE (SSO)
+// HELPER WAKTU WIB
 // =========================================================================
 function getTanggalWIB() {
     try {
@@ -81,11 +120,7 @@ function getTanggalWIB() {
 function getJamWIB() {
     try {
         return new Intl.DateTimeFormat('en-GB', {
-            timeZone: 'Asia/Jakarta',
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-            hour12: false
+            timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
         }).format(new Date());
     } catch (_) {
         const now = new Date();
@@ -101,46 +136,19 @@ function getNamaHariIndo(dateStr) {
     return hariArr[d.getDay()] || 'Senin';
 }
 
-function buildSsoTargetUrl(targetUrl, sessionUser) {
-    if (!sessionUser) return targetUrl;
-    try {
-        const payload = {
-            u: sessionUser.username,
-            n: sessionUser.nama,
-            r: sessionUser.role,
-            token: sessionUser.token || localStorage.getItem('smada_token') || '',
-            t: Date.now()
-        };
-        const encoded = encodeURIComponent(btoa(JSON.stringify(payload)));
-        const sep = targetUrl.includes('?') ? '&' : '?';
-        return `${targetUrl}${sep}sso_token=${encoded}`;
-    } catch (_) {
-        return targetUrl;
-    }
-}
-
-function getRoleMenuItems(sessionUser) {
+// =========================================================================
+// MENU INTERNAL (pengganti lintas portal)
+// =========================================================================
+function getInternalMenuItems(sessionUser) {
     const r = String(sessionUser?.role || '').toLowerCase();
     const items = [];
-
-    if (r.includes('admin') || r.includes('superadmin') || r.includes('super_admin')) {
-        items.push({ label: 'Admin Presensi', icon: 'fa-sliders', url: `${PORTAL_UTAMA_BASE}/admin.html`, external: true });
-        items.push({ label: 'Admin Jurnal', icon: 'fa-user-shield', url: 'admin-jurnal.html', external: false });
-        items.push({ label: 'Pos Guru Piket', icon: 'fa-clipboard-user', url: `${PORTAL_UTAMA_BASE}/piket.html`, external: true });
-        items.push({ label: 'Portal Guru BK', icon: 'fa-user-doctor', url: `${PORTAL_UTAMA_BASE}/bk.html`, external: true });
-    } else {
-        if (r.includes('piket')) {
-            items.push({ label: 'Pos Guru Piket', icon: 'fa-clipboard-user', url: `${PORTAL_UTAMA_BASE}/piket.html`, external: true });
-        }
-        if (r.includes('bk')) {
-            items.push({ label: 'Portal Guru BK', icon: 'fa-user-doctor', url: `${PORTAL_UTAMA_BASE}/bk.html`, external: true });
-        }
-        if (r.includes('jurnal')) {
-            items.push({ label: 'Admin Jurnal', icon: 'fa-user-shield', url: 'admin-jurnal.html', external: false });
-        }
+    if (r.includes('admin') || r.includes('superadmin')) {
+        items.push({ label: 'Admin Jurnal', icon: 'fa-user-shield', url: 'admin-jurnal.html' });
+        items.push({ label: 'Menu BK', icon: 'fa-user-doctor', url: 'bk.html' });
+    } else if (r.includes('bk') || r.includes('stp2k')) {
+        items.push({ label: 'Menu BK', icon: 'fa-user-doctor', url: 'bk.html' });
     }
-
-    items.push({ label: 'Jurnal Mengajar', icon: 'fa-book-open', url: 'jurnal.html', external: false });
-    items.push({ label: 'Beranda Portal SSO', icon: 'fa-house', url: `${PORTAL_UTAMA_BASE}/index.html`, external: true });
+    items.push({ label: 'Jurnal Mengajar', icon: 'fa-book-open', url: 'jurnal.html' });
+    items.push({ label: 'Laporan Publik', icon: 'fa-chart-column', url: 'laporan-publik.html' });
     return items;
 }
