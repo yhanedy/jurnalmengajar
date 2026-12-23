@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jurnal TU - SMAN 2 Karanganyar</title>
+    <script src="js/security-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="js/config.js?v=tu_v1"></script>
+    <script src="js/export-excel.js?v=1"></script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 99px; }
+        @media print {
+            body * { visibility: hidden; }
+            #areaCetakTu, #areaCetakTu * { visibility: visible; }
+            #areaCetakTu { position: absolute; left: 0; top: 0; width: 100%; border: none !important; padding: 0 !important; background: white !important; }
+            .no-print { display: none !important; }
+            img { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body class="bg-slate-900 font-sans text-slate-100 min-h-screen flex flex-col justify-between">
+
+    <header class="bg-slate-950/90 backdrop-blur-md border-b border-slate-800 text-white sticky top-0 z-50 no-print">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <img src="https://lh3.googleusercontent.com/d/1YQYf0kgtLInAzpSJKJ_3Da86dIoVXU6n" class="w-9 h-9 object-contain" alt="Logo">
+                <div>
+                    <h1 class="font-bold text-sm sm:text-base tracking-wide leading-tight text-white">SMAN 2 KARANGANYAR</h1>
+                    <p class="text-[10px] sm:text-xs text-indigo-400 font-medium">Jurnal Harian Tata Usaha</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="text-right hidden md:block">
+                    <span id="display-nama-tu" class="font-semibold text-slate-200 block text-xs">Memuat...</span>
+                    <span class="text-[10px] text-amber-400 font-mono uppercase">TU</span>
+                </div>
+                <div class="relative" id="menuWrapper">
+                    <button type="button" onclick="toggleMenu()" class="bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 font-bold px-3 py-2 rounded-xl text-xs transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-bars"></i>
+                        <span class="hidden sm:inline">Menu</span>
+                    </button>
+                    <div id="menuDropdown" class="hidden absolute right-0 mt-2 w-56 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl py-1.5 z-50 text-xs"></div>
+                </div>
+                <button onclick="logoutUser()" title="Keluar" class="bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 font-bold p-2.5 rounded-xl transition cursor-pointer">
+                    <i class="fa-solid fa-power-off text-xs"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="px-3 sm:px-6 py-6 max-w-6xl mx-auto w-full flex-grow space-y-5">
+
+        <!-- Info Tanggal & Pilihan Kalender Mundur -->
+        <div class="bg-slate-950 border border-slate-800 rounded-3xl p-5 sm:p-7 shadow-2xl space-y-5 no-print">
+            <div class="bg-gradient-to-r from-slate-900 to-amber-950/40 border border-slate-800 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <span class="text-[10px] font-bold uppercase text-amber-400 tracking-wider">Tanggal Jurnal (bisa mundur)</span>
+                    <h2 id="displayTanggalBesar" class="text-lg sm:text-2xl font-black text-white tracking-wide">-</h2>
+                </div>
+                <div class="flex items-center gap-2 bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-xl">
+                    <i class="fa-solid fa-calendar-day text-amber-400 text-xs"></i>
+                    <span class="text-xs font-medium text-slate-300 hidden sm:inline">Pilih Tanggal:</span>
+                    <input type="date" id="inputTanggalTu" onchange="onTanggalChanged()" class="bg-slate-950 text-amber-300 font-mono font-semibold text-xs px-2 py-1 rounded-lg border border-slate-700 outline-none cursor-pointer">
+                </div>
+            </div>
+
+            <!-- Form Input Jurnal TU (2 Sesi) -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+                <!-- SESI PAGI 06.00 - 11.00 -->
+                <div class="bg-slate-900/60 border border-amber-500/30 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                        <h3 class="font-black text-sm text-amber-300 flex items-center gap-2">
+                            <i class="fa-solid fa-sun"></i>
+                            <span>Jurnal Pagi</span>
+                        </h3>
+                        <span class="text-[10px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-lg">06:00 – 11:00 WIB</span>
+                    </div>
+                    <textarea id="uraianPagi" rows="4" placeholder="Tuliskan pekerjaan / kegiatan TU sesi pagi..." class="w-full p-3 border border-slate-800 rounded-xl bg-slate-950 focus:border-amber-500 text-xs font-medium text-slate-200 outline-none transition"></textarea>
+                    <div class="space-y-2">
+                        <input type="file" id="fotoPagi" accept="image/*" capture="environment" onchange="previewFoto(event, 'pagi')" class="hidden">
+                        <button type="button" onclick="document.getElementById('fotoPagi').click()" class="w-full py-2.5 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition cursor-pointer">
+                            <i class="fa-solid fa-camera"></i> <span>AMBIL FOTO PAGI</span>
+                        </button>
+                        <div id="previewPagiContainer" class="hidden">
+                            <img id="previewPagi" src="#" alt="Preview Pagi" class="h-28 mx-auto rounded-xl border border-amber-500/40 object-cover shadow">
+                        </div>
+                    </div>
+                    <button type="button" onclick="simpanJurnalTu('Pagi')" class="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-floppy-disk"></i> <span>SIMPAN JURNAL PAGI</span>
+                    </button>
+                </div>
+
+                <!-- SESI SIANG 11.00 - 16.00 -->
+                <div class="bg-slate-900/60 border border-indigo-500/30 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                        <h3 class="font-black text-sm text-indigo-300 flex items-center gap-2">
+                            <i class="fa-solid fa-cloud-sun"></i>
+                            <span>Jurnal Siang</span>
+                        </h3>
+                        <span class="text-[10px] font-mono bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 px-2 py-0.5 rounded-lg">11:00 – 16:00 WIB</span>
+                    </div>
+                    <textarea id="uraianSiang" rows="4" placeholder="Tuliskan pekerjaan / kegiatan TU sesi siang..." class="w-full p-3 border border-slate-800 rounded-xl bg-slate-950 focus:border-indigo-500 text-xs font-medium text-slate-200 outline-none transition"></textarea>
+                    <div class="space-y-2">
+                        <input type="file" id="fotoSiang" accept="image/*" capture="environment" onchange="previewFoto(event, 'siang')" class="hidden">
+                        <button type="button" onclick="document.getElementById('fotoSiang').click()" class="w-full py-2.5 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition cursor-pointer">
+                            <i class="fa-solid fa-camera"></i> <span>AMBIL FOTO SIANG</span>
+                        </button>
+                        <div id="previewSiangContainer" class="hidden">
+                            <img id="previewSiang" src="#" alt="Preview Siang" class="h-28 mx-auto rounded-xl border border-indigo-500/40 object-cover shadow">
+                        </div>
+                    </div>
+                    <button type="button" onclick="simpanJurnalTu('Siang')" class="w-full py-3 bg-indigo-500 hover:bg-indigo-400 text-white font-black rounded-xl text-xs shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-floppy-disk"></i> <span>SIMPAN JURNAL SIANG</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Daftar Jurnal Tersimpan pada Tanggal Terpilih -->
+        <div class="bg-slate-950 border border-slate-800 rounded-3xl p-5 sm:p-7 shadow-2xl space-y-4 no-print">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
+                <h2 class="text-base sm:text-lg font-black text-white flex items-center gap-2">
+                    <i class="fa-solid fa-list-check text-emerald-400"></i>
+                    <span>JURNAL TU TANGGAL <span id="labelTanggalList" class="text-amber-400">-</span></span>
+                </h2>
+                <div class="flex items-center gap-2">
+                    <button onclick="muatJurnalTu()" class="bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 font-semibold text-xs px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-arrows-rotate"></i> Refresh
+                    </button>
+                    <button onclick="bukaModalCetakPdf()" class="bg-emerald-700 hover:bg-emerald-600 text-white font-black text-xs px-4 py-2 rounded-xl shadow flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-file-pdf"></i> Cetak PDF
+                    </button>
+                    <button onclick="eksporExcelTu()" class="bg-blue-700 hover:bg-blue-600 text-white font-black text-xs px-4 py-2 rounded-xl shadow flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-file-excel"></i> Export Excel
+                    </button>
+                </div>
+            </div>
+            <div id="containerListTu" class="space-y-3">
+                <p class="text-xs text-slate-500 italic text-center py-6">Memuat data...</p>
+            </div>
+        </div>
+
+        <!-- Area Cetak PDF (tersembunyi di layar, tampil saat print) -->
+        <div id="areaCetakTu" class="hidden bg-white text-slate-800 p-6 rounded-2xl border border-slate-300 space-y-4 text-xs">
+            <div class="text-center border-b-2 border-slate-800 pb-3">
+                <h4 class="font-black text-base uppercase text-slate-900">JURNAL HARIAN TATA USAHA</h4>
+                <p class="font-bold text-slate-700">SMAN 2 KARANGANYAR</p>
+                <p id="pdfInfoTu" class="text-[11px] text-slate-600 font-semibold mt-1"></p>
+            </div>
+            <div id="pdfContentTu" class="space-y-4"></div>
+            <div class="flex justify-between items-end pt-6">
+                <div class="text-[10px] text-slate-500 font-mono">
+                    <p>Dicetak pada: <span id="pdfPrintDateTu"></span></p>
+                </div>
+                <div class="text-center font-bold text-xs space-y-12">
+                    <p>Petugas Tata Usaha,</p>
+                    <p id="pdfTtdNamaTu" class="underline font-black text-slate-900"></p>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Modal Rentang Cetak PDF -->
+    <div id="modalCetakPdfTu" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 no-print">
+        <div class="bg-slate-900 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-800 text-slate-100">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h3 class="font-bold text-white text-base flex items-center gap-2">
+                    <i class="fa-solid fa-file-pdf text-emerald-400"></i>
+                    <span>Cetak Rekap Jurnal TU</span>
+                </h3>
+                <button onclick="tutupModalCetakPdf()" class="text-slate-400 hover:text-white font-bold text-2xl cursor-pointer">&times;</button>
+            </div>
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-semibold text-slate-400 mb-1">Dari Tanggal</label>
+                    <input type="date" id="pdfTglMulaiTu" class="w-full p-2.5 border border-slate-700 rounded-xl bg-slate-950 text-white font-semibold">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-400 mb-1">Sampai Tanggal</label>
+                    <input type="date" id="pdfTglSelesaiTu" class="w-full p-2.5 border border-slate-700 rounded-xl bg-slate-950 text-white font-semibold">
+                </div>
+            </div>
+            <div class="flex gap-2 pt-2">
+                <button onclick="prosesGeneratePdfTu()" class="w-1/2 bg-emerald-600 hover:bg-emerald-500 text-white font-black py-2.5 rounded-xl text-xs shadow flex items-center justify-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-magnifying-glass"></i> Tampilkan
+                </button>
+                <button onclick="tutupModalCetakPdf()" class="w-1/2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-black py-2.5 rounded-xl text-xs cursor-pointer">Batal</button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-slate-950 text-slate-500 text-xs text-center py-4 border-t border-slate-900 no-print">
+        <p>&copy; yhanedy@2026 SMAN 2 Karanganyar. All rights reserved.</p>
+    </footer>
+
+    <script src="js/tu.js?v=1"></script>
+</body>
+</html>
