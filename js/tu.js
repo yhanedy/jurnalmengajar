@@ -239,29 +239,16 @@ async function muatJurnalTu() {
 
     try {
         const rows = await queryTurso(
-            'SELECT * FROM jurnal_tu WHERE tanggal = ? ORDER BY CASE sesi WHEN "Pagi" THEN 1 ELSE 2 END',
+            "SELECT * FROM jurnal_tu WHERE tanggal = ? ORDER BY CASE sesi WHEN 'Pagi' THEN 1 ELSE 2 END",
             [tanggal]
         );
         listJurnalTuHariIni = rows || [];
         renderListTu(listJurnalTuHariIni);
 
-        // Isi ulang textarea & foto bila sudah ada record pada tanggal itu
         const pagi = listJurnalTuHariIni.find(r => r.sesi === 'Pagi');
         const siang = listJurnalTuHariIni.find(r => r.sesi === 'Siang');
-        if (pagi) {
-            document.getElementById('uraianPagi').value = pagi.uraian || '';
-            if (pagi.foto_url) {
-                document.getElementById('previewPagi').src = toDriveImageUrl(pagi.foto_url);
-                document.getElementById('previewPagiContainer').classList.remove('hidden');
-            }
-        }
-        if (siang) {
-            document.getElementById('uraianSiang').value = siang.uraian || '';
-            if (siang.foto_url) {
-                document.getElementById('previewSiang').src = toDriveImageUrl(siang.foto_url);
-                document.getElementById('previewSiangContainer').classList.remove('hidden');
-            }
-        }
+        if (pagi) document.getElementById('uraianPagi').value = pagi.uraian || '';
+        if (siang) document.getElementById('uraianSiang').value = siang.uraian || '';
     } catch (err) {
         console.error(err);
         container.innerHTML = `<p class="text-xs text-rose-400 font-bold text-center py-6">Error: ${escapeHtml(err.message)}</p>`;
@@ -337,10 +324,10 @@ async function prosesGeneratePdfTu() {
 
     try {
         const rows = await queryTurso(
-            `SELECT * FROM jurnal_tu WHERE tanggal >= ? AND tanggal <= ?
-             ORDER BY tanggal ASC, CASE sesi WHEN "Pagi" THEN 1 ELSE 2 END`,
-            [tglMulai, tglSelesai]
-        );
+    `SELECT * FROM jurnal_tu WHERE tanggal >= ? AND tanggal <= ?
+     ORDER BY tanggal ASC, CASE sesi WHEN 'Pagi' THEN 1 ELSE 2 END`,
+    [tglMulai, tglSelesai]
+    );
         lastPdfRecordsTu = rows || [];
 
         document.getElementById('pdfInfoTu').innerText = `Periode: ${tglMulai} s.d ${tglSelesai} • Petugas: ${currentUserSession.nama || currentUserSession.username}`;
