@@ -315,35 +315,27 @@
         // ============================================================
         // MENU INTERNAL
         // ============================================================
-        function renderMenu() {
-            const container = document.getElementById('menuDropdown');
-            if (!container || !currentUserSession) return;
-            const menus = getInternalMenuItems(currentUserSession);
-            container.innerHTML = menus.map(m => `
-                <a href="${m.url}" class="flex items-center gap-2.5 px-3.5 py-2.5 text-slate-200 hover:bg-indigo-600/20 hover:text-indigo-300 font-semibold transition">
-                    <i class="fa-solid ${m.icon} w-4 text-center text-indigo-400"></i>
-                    <span>${escapeHtml(m.label)}</span>
-                </a>
-            `).join('') + `
-                <div class="border-t border-slate-800 my-1"></div>
-                <button onclick="logoutUser()" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-rose-400 hover:bg-rose-500/10 font-semibold transition">
-                    <i class="fa-solid fa-power-off w-4 text-center"></i>
-                    <span>Logout</span>
-                </button>
-                + `
-    <div class="border-t border-slate-800 my-1"></div>
-    <button onclick="bukaModalGantiPassword()" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-amber-300 hover:bg-amber-500/10 font-semibold transition">
-        <i class="fa-solid fa-key w-4 text-center"></i>
-        <span>Ganti Password</span>
-    </button>
-    <button onclick="logoutUser()" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-rose-400 hover:bg-rose-500/10 font-semibold transition">
-        <i class="fa-solid fa-power-off w-4 text-center"></i>
-        <span>Logout</span>
-    </button>
-`
-            `;
-        }
-
+   function renderMenu() {
+    const container = document.getElementById('menuDropdown');
+    if (!container || !currentUserSession) return;
+    const menus = getInternalMenuItems(currentUserSession);
+    container.innerHTML = menus.map(m => `
+        <a href="${m.url}" class="flex items-center gap-2.5 px-3.5 py-2.5 text-slate-200 hover:bg-indigo-600/20 hover:text-indigo-300 font-semibold transition">
+            <i class="fa-solid ${m.icon} w-4 text-center text-indigo-400"></i>
+            <span>${escapeHtml(m.label)}</span>
+        </a>
+    `).join('') + `
+        <div class="border-t border-slate-800 my-1"></div>
+        <button onclick="bukaModalGantiPassword()" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-amber-300 hover:bg-amber-500/10 font-semibold transition">
+            <i class="fa-solid fa-key w-4 text-center"></i>
+            <span>Ganti Password</span>
+        </button>
+        <button onclick="logoutUser()" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-rose-400 hover:bg-rose-500/10 font-semibold transition">
+            <i class="fa-solid fa-power-off w-4 text-center"></i>
+            <span>Logout</span>
+        </button>
+    `;
+}
         function toggleMenu() {
             const dd = document.getElementById('menuDropdown');
             if (dd) dd.classList.toggle('hidden');
