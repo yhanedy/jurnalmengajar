@@ -1,6 +1,8 @@
-/* ==========================================================================
-   SMAN 2 KARANGANYAR - ADMIN PANEL JURNAL KBM (SPLIT READ/WRITE EDITION)
-   ========================================================================== */
+/**
+ * ============================================================================
+ * ADMIN PANEL JURNAL KBM - SMAN 2 KARANGANYAR
+ * ============================================================================
+ */
 
 let currentUserSession = null;
 
@@ -18,43 +20,14 @@ const HARI_PIKET_LIST = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
 let globalJurnalRecords = [];
 let globalGuruList = [];
+let globalKelasList = [];
 let masterJamAdmin = {};
 let activeSelectedJam = 1;
 
 // ============================================================================
-// 1. VERIFIKASI SESI & OTORITAS ADMIN JURNAL
+// 1. VERIFIKASI SESI ADMIN JURNAL
 // ============================================================================
 (function verifikasiAdminJurnal() {
-    const ssoUrl = typeof PORTAL_SSO_URL !== 'undefined'
-        ? PORTAL_SSO_URL
-        : 'https://yhanedy.github.io/presensi-smandakra/index.html';
-
-    const urlParams = new URLSearchParams(window.location.search);
-    const ssoToken = urlParams.get('sso_token');
-
-    if (ssoToken) {
-        try {
-            const decodedUser = JSON.parse(atob(decodeURIComponent(ssoToken)));
-            if (decodedUser.t && (Date.now() - decodedUser.t > 120000)) {
-                alert("Token SSO telah kadaluwarsa. Silakan login ulang.");
-                window.location.replace(ssoUrl);
-                return;
-            }
-            const formattedUser = {
-                username: decodedUser.u || decodedUser.username,
-                nama: decodedUser.n || decodedUser.nama,
-                role: decodedUser.r || decodedUser.role,
-                token: decodedUser.token || ''
-            };
-            localStorage.setItem('smada_user', JSON.stringify(formattedUser));
-            if (formattedUser.token) localStorage.setItem('smada_token', formattedUser.token);
-            currentUserSession = formattedUser;
-            window.history.replaceState({}, document.title, window.location.pathname);
-        } catch (e) {
-            console.error("Token SSO Error:", e);
-        }
-    }
-
     const rawUser = localStorage.getItem('smada_user');
     if (rawUser && rawUser !== "null" && rawUser !== "undefined") {
         try {
@@ -66,20 +39,25 @@ let activeSelectedJam = 1;
                 window.location.replace('jurnal.html');
                 return;
             }
+            if (!currentUserSession.token) {
+                alert("Sesi tidak valid. Silakan login ulang.");
+                window.location.replace('login.html');
+                return;
+            }
             return;
         } catch (e) {
             localStorage.removeItem('smada_user');
         }
     }
-
-    alert("Akses Terbatas! Silakan login melalui Portal SSO Presensi.");
-    window.location.replace(ssoUrl);
+    alert("Akses Terbatas! Silakan login terlebih dahulu.");
+    window.location.replace('login.html');
 })();
 
 // ============================================================================
 // 2. INISIALISASI HALAMAN
 // ============================================================================
 async function initHalamanAdminJurnal() {
+    if (!currentUserSession) return;
     const todayWib = typeof getTanggalWIB === 'function'
         ? getTanggalWIB()
         : new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' }).format(new Date());
@@ -87,7 +65,7 @@ async function initHalamanAdminJurnal() {
     const inputTgl = document.getElementById('filterTanggalKbm');
     if (inputTgl) inputTgl.value = todayWib;
 
-    renderAdminRoleSwitcher();
+    renderAdminMenu();
     await pastikanTabelPengaturan();
     await muatMasterJamAdmin();
     initJamGridFilter();
@@ -107,15 +85,6 @@ async function pastikanTabelPengaturan() {
     } catch (_) {}
 }
 
-function logoutAdmin() {
-    const ssoUrl = typeof PORTAL_SSO_URL !== 'undefined'
-        ? PORTAL_SSO_URL
-        : 'https://yhanedy.github.io/presensi-smandakra/index.html';
-    localStorage.removeItem('smada_user');
-    localStorage.removeItem('smada_token');
-    window.location.replace(ssoUrl);
-}
-
 function escapeHtml(str) {
     if (!str) return '';
     return String(str)
@@ -131,41 +100,41 @@ function normalizeKelas(val) {
 }
 
 // ============================================================================
-// 3. NAVIGASI LINTAS ROLE (SSO SWITCHER)
+// 3. MENU INTERNAL
 // ============================================================================
-function renderAdminRoleSwitcher() {
-    const container = document.getElementById('adminRoleSwitcherDropdown');
-    if (!container || !currentUserSession || typeof getRoleMenuItems !== 'function') return;
-
-    const menus = getRoleMenuItems(currentUserSession);
-    container.innerHTML = menus.map(m => {
-        const href = m.external && typeof buildSsoTargetUrl === 'function'
-            ? buildSsoTargetUrl(m.url, currentUserSession)
-            : m.url;
-        return `
-            <a href="${href}" class="flex items-center gap-2.5 px-3.5 py-2.5 text-slate-800 hover:bg-blue-50 hover:text-blue-950 font-bold transition">
-                <i class="fa-solid ${m.icon} w-4 text-center text-blue-900"></i>
-                <span>${escapeHtml(m.label)}</span>
-            </a>
-        `;
-    }).join('');
+function renderAdminMenu() {
+    const container = document.getElementById('menuDropdown');
+    if (!container || !currentUserSession) return;
+    const menus = getInternalMenuItems(currentUserSession);
+    container.innerHTML = menus.map(m => `
+        <a href="${m.url}" class="flex items-center gap-2.5 px-3.5 py-2.5 text-slate-800 hover:bg-blue-50 hover:text-blue-950 font-bold transition">
+            <i class="fa-solid ${m.icon} w-4 text-center text-blue-900"></i>
+            <span>${escapeHtml(m.label)}</span>
+        </a>
+    `).join('') + `
+        <div class="border-t border-slate-200 my-1"></div>
+        <button onclick="logoutUser()" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-rose-600 hover:bg-rose-50 font-bold transition">
+            <i class="fa-solid fa-power-off w-4 text-center"></i>
+            <span>Logout</span>
+        </button>
+    `;
 }
 
-function toggleAdminRoleMenu() {
-    const dd = document.getElementById('adminRoleSwitcherDropdown');
+function toggleMenu() {
+    const dd = document.getElementById('menuDropdown');
     if (dd) dd.classList.toggle('hidden');
 }
 
 document.addEventListener('click', (e) => {
-    const wrapper = document.getElementById('adminRoleSwitcherWrapper');
-    const dd = document.getElementById('adminRoleSwitcherDropdown');
+    const wrapper = document.getElementById('menuWrapper');
+    const dd = document.getElementById('menuDropdown');
     if (wrapper && dd && !wrapper.contains(e.target)) {
         dd.classList.add('hidden');
     }
 });
 
 // ============================================================================
-// 4. NAVIGASI SUB-TAB & DETEKSI KELAS KOSONG (READ DARI SUPABASE)
+// 4. SUB-TAB & DETEKSI KELAS KOSONG
 // ============================================================================
 function switchSubTab(subId) {
     document.querySelectorAll('.admin-subcontent').forEach(s => s.classList.add('hidden'));
@@ -242,6 +211,8 @@ async function muatDeteksiBelumKbm() {
         const unikKelas = [...new Set((kelasData || []).map(k => normalizeKelas(k.kelas)).filter(Boolean))]
             .sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
 
+        globalKelasList = unikKelas;
+
         globalJurnalRecords = (allRecordsToday || []).filter(j => {
             const jamArr = String(j.jam_ke || '').split(',').map(s => s.trim());
             return jamArr.includes(String(activeSelectedJam));
@@ -316,7 +287,7 @@ function tutupModalDetailKelas() {
 }
 
 // ============================================================================
-// 5. PLOTTING MAPEL GURU (READ SUPABASE, WRITE TURSO)
+// 5. PLOTTING MAPEL GURU
 // ============================================================================
 async function muatAdminPlottingGuru() {
     const tbody = document.getElementById('tabel-adm-plotting');
@@ -396,7 +367,7 @@ async function simpanPlottingMapelGuru() {
 }
 
 // ============================================================================
-// 6. PENGATURAN 10 JAM PELAJARAN & JADWAL GURU PIKET (WRITE KE TURSO)
+// 6. PENGATURAN JAM PELAJARAN & JADWAL GURU PIKET
 // ============================================================================
 async function muatTabPengaturanJamDanPiket() {
     await muatMasterJamAdmin();
@@ -466,7 +437,7 @@ async function simpanSemuaJamPelajaran() {
         alert("Gagal menyimpan jam pembelajaran: " + err.message);
     } finally {
         btn.disabled = false;
-        btn.innerHTML = `<i class="fa-solid fa-floppy-disk text-yellow-300"></i> Simpan Jam`;
+        btn.innerHTML = `<i class="fa-solid fa-floppy-disk text-yellow-300"></i> Simpan`;
     }
 }
 
@@ -520,4 +491,66 @@ async function simpanSemuaJadwalPiket() {
         btn.disabled = false;
         btn.innerHTML = `<i class="fa-solid fa-floppy-disk text-yellow-300"></i> Simpan Piket`;
     }
+}
+
+// ============================================================================
+// 7. EXPORT EXCEL
+// ============================================================================
+function eksporExcelDeteksiKelas() {
+    if (!globalKelasList || globalKelasList.length === 0) {
+        alert('Belum ada data kelas dimuat.');
+        return;
+    }
+    const tglSelected = document.getElementById('filterTanggalKbm')?.value || getTanggalWIB();
+    const headers = ['No', 'Kelas', 'Jam Ke', 'Tanggal', 'Status', 'Guru', 'Mapel', 'Materi'];
+    const rows = globalKelasList.map((kelas, idx) => {
+        const rec = globalJurnalRecords.find(j => normalizeKelas(j.kelas).toUpperCase() === kelas.toUpperCase());
+        return [
+            idx + 1,
+            kelas,
+            activeSelectedJam,
+            tglSelected,
+            rec ? 'Terisi' : 'KOSONG',
+            rec ? rec.nama_guru : '-',
+            rec ? rec.mapel : '-',
+            rec ? rec.materi : '-'
+        ];
+    });
+    exportToExcel('Deteksi_Kelas_Kosong', `Jam ${activeSelectedJam}`, headers, rows);
+}
+
+function eksporExcelPlotting() {
+    if (!globalGuruList || globalGuruList.length === 0) {
+        alert('Belum ada data guru dimuat.');
+        return;
+    }
+    const headers = ['No', 'Username / NIP', 'Nama Guru', 'Mapel Diampu', 'Terakhir Diakses'];
+    const rows = globalGuruList.map((g, idx) => [
+        idx + 1,
+        g.username || '',
+        g.nama || '',
+        g.mapel || 'Belum di-set',
+        g.terakhir_akses || '-'
+    ]);
+    exportToExcel('Plotting_Mapel_Guru', 'Plotting', headers, rows);
+}
+
+function eksporExcelJamPelajaran() {
+    const headers = ['Jam Ke', 'Jam Mulai', 'Jam Selesai'];
+    const rows = [];
+    for (let i = 1; i <= 10; i++) {
+        const mulai = document.getElementById(`jam-mulai-${i}`)?.value || '';
+        const selesai = document.getElementById(`jam-selesai-${i}`)?.value || '';
+        rows.push([i, mulai || '-', selesai || '-']);
+    }
+    exportToExcel('Jam_Pelajaran', 'Jam Pelajaran', headers, rows);
+}
+
+function eksporExcelJadwalPiket() {
+    const headers = ['Hari', 'Nama Guru Piket'];
+    const rows = HARI_PIKET_LIST.map(hari => {
+        const val = document.getElementById(`input-piket-${hari}`)?.value || '';
+        return [hari, val || '-'];
+    });
+    exportToExcel('Jadwal_Guru_Piket', 'Jadwal Piket', headers, rows);
 }
