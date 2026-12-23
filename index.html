@@ -7,11 +7,11 @@
     <script src="js/security-guard.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="js/config.js?v=hub_v1"></script>
+    <script src="js/config.js?v=hub_v2"></script>
 </head>
 <body class="bg-gradient-to-br from-[#040d26] via-[#0a2463] to-[#071538] min-h-screen flex items-center justify-center p-4 font-sans text-slate-100">
 
-    <div id="hubContainer" class="max-w-3xl w-full bg-white/10 backdrop-blur-xl border border-blue-400/30 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+    <div class="max-w-4xl w-full bg-white/10 backdrop-blur-xl border border-blue-400/30 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
         <div class="text-center space-y-2">
             <img src="https://lh3.googleusercontent.com/d/1YQYf0kgtLInAzpSJKJ_3Da86dIoVXU6n"
                  onError="this.onerror=null;this.src='https://placehold.co/100x100/0a2463/ffffff?text=SMADA'"
@@ -44,7 +44,8 @@
             const user = requireLogin();
             if (!user) return;
 
-            document.getElementById('hubGreeting').innerHTML = `Selamat datang, <b class="text-white">${escapeHtml(user.nama || user.username)}</b>`;
+            document.getElementById('hubGreeting').innerHTML =
+                `Selamat datang, <b class="text-white">${escapeHtml(user.nama || user.username)}</b>`;
 
             const roles = getAvailablePortals(user);
             if (roles.length === 0) {
@@ -54,17 +55,15 @@
             }
 
             if (roles.length === 1) {
-                // Hanya 1 portal → langsung masuk
                 window.location.replace(roles[0].url);
                 return;
             }
 
-            // Lebih dari 1 role → tampilkan kotak besar
             document.getElementById('roleSelectorBox').classList.remove('hidden');
             const grid = document.getElementById('roleCardsGrid');
             grid.innerHTML = roles.map(r => `
                 <button onclick="window.location.href='${r.url}'"
-                    class="glass-card glass-card-hover text-left p-4 rounded-2xl border ${r.border} ${r.bg} hover:scale-[1.02] transition cursor-pointer flex items-center gap-3 shadow-lg">
+                    class="text-left p-4 rounded-2xl border ${r.border} ${r.bg} hover:scale-[1.02] transition cursor-pointer flex items-center gap-3 shadow-lg">
                     <div class="w-12 h-12 rounded-2xl ${r.iconBg} flex items-center justify-center shrink-0 text-xl">
                         <i class="fa-solid ${r.icon} ${r.iconColor}"></i>
                     </div>
@@ -81,16 +80,15 @@
             return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
         }
 
-        // Daftar portal yang bisa diakses user (multi-role)
         function getAvailablePortals(user) {
             const r = String(user?.role || '').toLowerCase();
             const portals = [];
+            const isAdmin = r.includes('admin') || r.includes('superadmin') || r.includes('super_admin');
 
-            // Admin / Super Admin
-            if (r.includes('admin') || r.includes('superadmin') || r.includes('super_admin')) {
+            if (isAdmin) {
                 portals.push({
                     label: 'Admin Jurnal',
-                    desc: 'Kelola kelas kosong, plotting mapel, jam & piket',
+                    desc: 'Deteksi kelas kosong, plotting mapel, jam & piket',
                     url: 'admin-jurnal.html',
                     icon: 'fa-user-shield',
                     iconBg: 'bg-blue-500/25',
@@ -100,8 +98,7 @@
                     descColor: 'text-cyan-200/80'
                 });
             }
-            // BK / STP2K
-            if (r.includes('bk') || r.includes('stp2k') || r.includes('admin') || r.includes('superadmin')) {
+            if (r.includes('bk') || r.includes('stp2k') || isAdmin) {
                 portals.push({
                     label: 'Menu BK',
                     desc: 'Siswa tidak masuk, edit status, penanganan BK',
@@ -114,8 +111,7 @@
                     descColor: 'text-purple-200/80'
                 });
             }
-            // TU
-            if (r.includes('tu') || r.includes('tata_usaha') || r.includes('tatausaha') || r.includes('admin') || r.includes('superadmin')) {
+            if (r.includes('tu') || r.includes('tata_usaha') || r.includes('tatausaha') || isAdmin) {
                 portals.push({
                     label: 'Jurnal TU',
                     desc: 'Jurnal harian pagi & siang, foto, cetak PDF',
@@ -128,8 +124,7 @@
                     descColor: 'text-amber-200/80'
                 });
             }
-            // Kepala Sekolah (READ ONLY)
-            if (r.includes('kepsek') || r.includes('kepala') || r.includes('superadmin') || r.includes('admin')) {
+            if (r.includes('kepsek') || r.includes('kepala') || isAdmin) {
                 portals.push({
                     label: 'Dashboard Kepala Sekolah',
                     desc: 'Executive monitoring (hanya baca / read-only)',
@@ -142,8 +137,7 @@
                     descColor: 'text-emerald-200/80'
                 });
             }
-            // Guru (Jurnal Mengajar)
-            if (!r.includes('bk') && !r.includes('tu') && !r.includes('kepsek') && !r.includes('kepala') || r.includes('admin') || r.includes('superadmin') || r.includes('guru')) {
+            if (r.includes('guru') || (!r.includes('bk') && !r.includes('tu') && !r.includes('kepsek') && !r.includes('kepala'))) {
                 portals.push({
                     label: 'Jurnal Mengajar Guru',
                     desc: 'Input jurnal KBM harian, presensi, foto, rekap PDF',
