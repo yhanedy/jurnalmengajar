@@ -1,23 +1,32 @@
 /**
  * ============================================================================
- * JURNAL TU - SMAN 2 KARANGANYAR (REVISI v2)
+ * JURNAL TU - SMAN 2 KARANGANYAR (KAMERA WAJIB + MULTI FOTO 1-3)
  * ============================================================================
  */
 
 const GAS_UPLOAD_URL = "https://script.google.com/macros/s/AKfycbz4inApesetc3y14EJrgWUU-b_l9pKn8l0VVB6_mg2mJfjJS8XL4Gvjj45h29cvcggywA/exec";
+const MAX_FOTO_PER_SESI = 3;
 
 let currentUserSession = null;
-let fotoPagiFile = null;
-let fotoSiangFile = null;
+let fotoPagiList = [];   // array of File / Blob
+let fotoSiangList = [];
 let listJurnalTuHariIni = [];
 let lastPdfRecordsTu = [];
 
+// State kamera live
+let cameraStream = null;
+let sesiKameraAktif = null;
+
+// ============================================================================
+// INIT
+// ============================================================================
 window.addEventListener('load', async function() {
     currentUserSession = requireLogin();
     if (!currentUserSession) return;
 
     const r = String(currentUserSession.role || '').toLowerCase();
-    if (!(r.includes('tu') || r.includes('tata_usaha') || r.includes('tatausaha') || r.includes('admin') || r.includes('superadmin'))) {
+    const isAllowed = r.includes('tu') || r.includes('tata_usaha') || r.includes('tatausaha') || r.includes('admin') || r.includes('superadmin');
+    if (!isAllowed) {
         alert('Akses Ditolak! Akun Anda tidak memiliki otoritas Tata Usaha.');
         window.location.replace('login.html');
         return;
@@ -31,6 +40,15 @@ window.addEventListener('load', async function() {
     updateDisplayTanggalBesar();
     await pastikanTabelJurnalTu();
     await muatJurnalTu();
+
+    // Fallback input kamera perangkat (jika getUserMedia gagal)
+    document.getElementById('fallbackKameraInput').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (file && sesiKameraAktif) {
+            tambahFotoKeSesi(sesiKameraAktif, file);
+        }
+        e.target.value = '';
+    });
 });
 
 function escapeHtml(str) {
@@ -53,6 +71,9 @@ async function pastikanTabelJurnalTu() {
     } catch (_) {}
 }
 
+// ============================================================================
+// MENU
+// ============================================================================
 function renderMenuTu() {
     const container = document.getElementById('menuDropdown');
     if (!container || !currentUserSession) return;
@@ -88,6 +109,9 @@ document.addEventListener('click', (e) => {
     }
 });
 
+// ============================================================================
+// TANGGAL
+// ============================================================================
 function onTanggalChanged() {
     updateDisplayTanggalBesar();
     muatJurnalTu();
@@ -104,20 +128,127 @@ function updateDisplayTanggalBesar() {
 }
 
 // ============================================================================
-// PILIH FOTO (TANPA PREVIEW) — hanya simpan file & ubah label tombol
+// KAMERA LIVE (WAJIB KAMERA, TANPA GALERI)
 // ============================================================================
-function pilihFoto(event, sesi) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (sesi === 'pagi') {
-        fotoPagiFile = file;
-        document.getElementById('labelFotoPagi').textContent = `FOTO DIPILIH: ${file.name.substring(0, 24)}...`;
-    } else {
-        fotoSiangFile = file;
-        document.getElementById('labelFotoSiang').textContent = `FOTO DIPILIH: ${file.name.substring(0, 24)}...`;
+async function bukaKamera(sesi) {
+    sesiKameraAktif = sesi;
+    document.getElementById('judulKameraTu').innerHTML = `<i class="fa-solid fa-camera text-amber-400"></i><span>Ambil Foto ${sesi}</span>`;
+    document.getElementById('modalKameraTu').classList.remove('hidden');
+
+    const video = document.getElementById('videoKameraTu');
+    const infoKosong = document.getElementById('infoKameraKosong');
+    infoKosong.classList.add('hidden');
+
+    try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error('Kamera tidak didukung browser.');
+        }
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false
+        });
+        video.srcObject = cameraStream;
+        await video.play().catch(() => {});
+    } catch (err) {
+        console.warn('Gagal buka kamera live:', err);
+        infoKosong.classList.remove('hidden');
     }
 }
 
+function tutupKamera() {
+    document.getElementById('modalKameraTu').classList.add('hidden');
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+    }
+    sesiKameraAktif = null;
+}
+
+function pakaiKameraPerangkat() {
+    // Fallback: buka input capture (kamera perangkat, bukan galeri di mobile)
+    const input = document.getElementById('fallbackKameraInput');
+    input.value = '';
+    input.click();
+}
+
+function jepretKamera() {
+    if (!sesiKameraAktif) return;
+    const video = document.getElementById('videoKameraTu');
+
+    if (!cameraStream || !video.videoWidth) {
+        alert('Kamera belum siap. Coba lagi atau gunakan tombol kamera perangkat.');
+        return;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    canvas.toBlob((blob) => {
+        if (!blob) { alert('Gagal mengambil foto.'); return; }
+        const file = new File([blob], `foto_${sesiKameraAktif.toLowerCase()}_${Date.now()}.jpg`, { type: 'image/jpeg' });
+        tambahFotoKeSesi(sesiKameraAktif, file);
+    }, 'image/jpeg', 0.85);
+}
+
+// ============================================================================
+// KELOLA DAFTAR FOTO (MAKS 3 PER SESI)
+// ============================================================================
+function getListFoto(sesi) {
+    return sesi === 'Pagi' ? fotoPagiList : fotoSiangList;
+}
+
+function setListFoto(sesi, list) {
+    if (sesi === 'Pagi') fotoPagiList = list;
+    else fotoSiangList = list;
+    renderDaftarFoto(sesi);
+}
+
+function tambahFotoKeSesi(sesi, file) {
+    const list = getListFoto(sesi);
+    if (list.length >= MAX_FOTO_PER_SESI) {
+        alert(`Maksimal ${MAX_FOTO_PER_SESI} foto untuk sesi ${sesi}.`);
+        return;
+    }
+    list.push(file);
+    renderDaftarFoto(sesi);
+    if (list.length >= MAX_FOTO_PER_SESI) {
+        tutupKamera();
+    }
+}
+
+function hapusFotoSesi(sesi, idx) {
+    const list = getListFoto(sesi);
+    list.splice(idx, 1);
+    renderDaftarFoto(sesi);
+}
+
+function renderDaftarFoto(sesi) {
+    const list = getListFoto(sesi);
+    const container = document.getElementById(sesi === 'Pagi' ? 'listFotoPagi' : 'listFotoSiang');
+    const counter = document.getElementById(sesi === 'Pagi' ? 'counterFotoPagi' : 'counterFotoSiang');
+    if (!container || !counter) return;
+
+    counter.textContent = `${list.length} / ${MAX_FOTO_PER_SESI}`;
+
+    if (!list.length) {
+        container.innerHTML = '';
+        return;
+    }
+
+    container.innerHTML = list.map((f, idx) => `
+        <div class="relative w-20 h-16 rounded-lg overflow-hidden border border-slate-700 bg-slate-950">
+            <img src="${URL.createObjectURL(f)}" class="w-full h-full object-cover" alt="Foto ${idx + 1}">
+            <button type="button" onclick="hapusFotoSesi('${sesi}', ${idx})"
+                class="absolute top-0.5 right-0.5 bg-rose-600 hover:bg-rose-700 text-white w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center cursor-pointer">&times;</button>
+        </div>
+    `).join('');
+}
+
+// ============================================================================
+// KOMPRES & UPLOAD FOTO
+// ============================================================================
 function fileToCompressedBase64(file, maxSize = 800, quality = 0.7) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -140,7 +271,7 @@ function fileToCompressedBase64(file, maxSize = 800, quality = 0.7) {
     });
 }
 
-async function uploadFotoKeGoogleDrive(base64Data, sesi, tanggal) {
+async function uploadFotoKeGoogleDrive(base64Data, sesi, tanggal, urutan) {
     if (!base64Data) return "";
     try {
         const cleanBase64 = base64Data.includes('base64,') ? base64Data.split('base64,')[1] : base64Data;
@@ -151,7 +282,7 @@ async function uploadFotoKeGoogleDrive(base64Data, sesi, tanggal) {
                 base64: cleanBase64,
                 image: base64Data,
                 mimeType: "image/jpeg",
-                fileName: `tu_${sesi.toLowerCase()}_${currentUserSession.username}_${tanggal}_${Date.now()}.jpg`
+                fileName: `tu_${sesi.toLowerCase()}_${urutan}_${currentUserSession.username}_${tanggal}_${Date.now()}.jpg`
             })
         });
         const j = await res.json();
@@ -163,7 +294,7 @@ async function uploadFotoKeGoogleDrive(base64Data, sesi, tanggal) {
 }
 
 // ============================================================================
-// SIMPAN JURNAL TU
+// SIMPAN JURNAL TU (MULTI FOTO: JSON ARRAY URL)
 // ============================================================================
 async function simpanJurnalTu(sesi) {
     const tanggal = document.getElementById('inputTanggalTu').value;
@@ -173,14 +304,24 @@ async function simpanJurnalTu(sesi) {
     const uraian = uraianEl.value.trim();
     if (!uraian) { alert(`Uraian jurnal ${sesi} tidak boleh kosong.`); return; }
 
-    const fileFoto = sesi === 'Pagi' ? fotoPagiFile : fotoSiangFile;
+    const listFile = getListFoto(sesi).slice();
+    const btn = document.querySelector(`button[onclick="simpanJurnalTu('${sesi}')"]`);
+    const originalHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mengunggah ${listFile.length} foto...`;
+    }
 
     try {
-        let fotoUrl = "";
-        if (fileFoto) {
-            const b64 = await fileToCompressedBase64(fileFoto);
-            fotoUrl = await uploadFotoKeGoogleDrive(b64, sesi, tanggal);
+        // Upload semua foto berurutan
+        const urls = [];
+        for (let i = 0; i < listFile.length; i++) {
+            const b64 = await fileToCompressedBase64(listFile[i]);
+            const url = await uploadFotoKeGoogleDrive(b64, sesi, tanggal, i + 1);
+            if (url) urls.push(url);
         }
+
+        const fotoUrlJson = urls.length ? JSON.stringify(urls) : '';
 
         const existing = await queryTurso(
             'SELECT id, foto_url FROM jurnal_tu WHERE tanggal = ? AND sesi = ? LIMIT 1',
@@ -190,39 +331,34 @@ async function simpanJurnalTu(sesi) {
         const nowWib = `${tanggal} ${getJamWIB()}`;
 
         if (existing && existing.length > 0) {
-            const finalUrl = fotoUrl || existing[0].foto_url || "";
+            const finalFoto = fotoUrlJson || existing[0].foto_url || '';
             await queryTurso(
                 'UPDATE jurnal_tu SET uraian = ?, foto_url = ?, username_tu = ?, nama_tu = ?, created_at = ? WHERE id = ?',
-                [uraian, finalUrl, currentUserSession.username, currentUserSession.nama || currentUserSession.username, nowWib, existing[0].id]
+                [uraian, finalFoto, currentUserSession.username, currentUserSession.nama || currentUserSession.username, nowWib, existing[0].id]
             );
         } else {
             await queryTurso(
                 'INSERT INTO jurnal_tu (tanggal, sesi, uraian, foto_url, username_tu, nama_tu, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                [tanggal, sesi, uraian, fotoUrl, currentUserSession.username, currentUserSession.nama || currentUserSession.username, nowWib]
+                [tanggal, sesi, uraian, fotoUrlJson, currentUserSession.username, currentUserSession.nama || currentUserSession.username, nowWib]
             );
         }
 
-        alert(`Jurnal ${sesi} berhasil disimpan!`);
-
+        alert(`Jurnal ${sesi} berhasil disimpan (${urls.length} foto terunggah).`);
         uraianEl.value = '';
-        if (sesi === 'Pagi') {
-            fotoPagiFile = null;
-            document.getElementById('fotoPagi').value = '';
-            document.getElementById('labelFotoPagi').textContent = 'AMBIL FOTO PAGI';
-        } else {
-            fotoSiangFile = null;
-            document.getElementById('fotoSiang').value = '';
-            document.getElementById('labelFotoSiang').textContent = 'AMBIL FOTO SIANG';
-        }
-
+        setListFoto(sesi, []);
         await muatJurnalTu();
     } catch (err) {
         alert('Gagal simpan jurnal: ' + err.message);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+        }
     }
 }
 
 // ============================================================================
-// MUAT LIST JURNAL TU (SINGLE QUOTE FIX)
+// MUAT & RENDER LIST JURNAL TU
 // ============================================================================
 async function muatJurnalTu() {
     const tanggal = document.getElementById('inputTanggalTu').value;
@@ -249,6 +385,23 @@ async function muatJurnalTu() {
     }
 }
 
+/**
+ * foto_url bisa berupa:
+ * - JSON array string: ["https://...", "https://..."]
+ * - string URL tunggal (kompatibel data lama)
+ */
+function parseFotoUrls(raw) {
+    if (!raw) return [];
+    const str = String(raw).trim();
+    if (str.startsWith('[')) {
+        try {
+            const arr = JSON.parse(str);
+            if (Array.isArray(arr)) return arr.filter(Boolean);
+        } catch (_) {}
+    }
+    return [str];
+}
+
 function renderListTu(rows) {
     const container = document.getElementById('containerListTu');
     if (!rows || rows.length === 0) {
@@ -262,8 +415,9 @@ function renderListTu(rows) {
 
     container.innerHTML = rows.map(r => {
         const info = sesiLabel(r.sesi);
-        const statusFoto = r.foto_url
-            ? `<span class="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-bold"><i class="fa-solid fa-image"></i> Foto tersimpan (tampil di PDF)</span>`
+        const urls = parseFotoUrls(r.foto_url);
+        const statusFoto = urls.length
+            ? `<span class="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-bold"><i class="fa-solid fa-image"></i> ${urls.length} foto tersimpan (tampil di PDF)</span>`
             : `<span class="text-[10px] text-slate-500 italic">Tanpa foto</span>`;
         return `
             <div class="bg-slate-900 border border-${info.color}-500/30 rounded-2xl p-4 space-y-2">
@@ -281,7 +435,7 @@ function renderListTu(rows) {
 }
 
 // ============================================================================
-// CETAK PDF DENGAN FOTO PER BARIS
+// CETAK PDF DENGAN FOTO PER BARIS (SEMUA FOTO 1-3)
 // ============================================================================
 function toDriveImageUrl(rawUrl) {
     if (!rawUrl) return '';
@@ -334,19 +488,21 @@ async function prosesGeneratePdfTu() {
                 const list = byDate[tgl];
                 const rowsHtml = list.map(r => {
                     const sesiLabel = r.sesi === 'Pagi' ? 'Pagi (06:00–11:00)' : 'Siang (11:00–16:00)';
-                    const imgHtml = r.foto_url
-                        ? `<a href="${escapeHtml(r.foto_url)}" target="_blank" rel="noopener noreferrer">
-                             <img src="${escapeHtml(toDriveImageUrl(r.foto_url))}" alt="Bukti" crossorigin="anonymous"
-                                  onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
-                                  style="width:110px;height:82px;object-fit:cover;border:1px solid #94a3b8;border-radius:4px;">
-                             <span style="display:none;font-size:9px;color:#1d4ed8;text-decoration:underline;">Lihat Foto</span>
-                           </a>`
+                    const urls = parseFotoUrls(r.foto_url);
+                    const imgHtml = urls.length
+                        ? urls.map(u => `
+                            <a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin:2px;">
+                                <img src="${escapeHtml(toDriveImageUrl(u))}" alt="Bukti" crossorigin="anonymous"
+                                     onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
+                                     style="width:90px;height:68px;object-fit:cover;border:1px solid #94a3b8;border-radius:4px;">
+                                <span style="display:none;font-size:9px;color:#1d4ed8;text-decoration:underline;">Lihat Foto</span>
+                            </a>`).join('')
                         : '<span style="font-size:10px;color:#94a3b8;font-style:italic;">Tidak ada</span>';
                     return `
                         <tr>
                             <td style="border:1px solid #94a3b8;padding:6px;font-weight:700;width:90px;">${escapeHtml(r.sesi)}<br><span style="font-size:9px;font-weight:400;color:#475569;">${sesiLabel}</span></td>
                             <td style="border:1px solid #94a3b8;padding:6px;font-size:11px;">${escapeHtml(r.uraian).replace(/\n/g, '<br>')}</td>
-                            <td style="border:1px solid #94a3b8;padding:6px;text-align:center;width:130px;">${imgHtml}</td>
+                            <td style="border:1px solid #94a3b8;padding:6px;text-align:center;width:220px;">${imgHtml}</td>
                         </tr>
                     `;
                 }).join('');
@@ -377,7 +533,6 @@ async function prosesGeneratePdfTu() {
         document.getElementById('areaCetakTu').classList.remove('hidden');
         tutupModalCetakPdf();
 
-        // Tunggu gambar selesai load (maks 3 detik) sebelum print
         const imgs = Array.from(document.querySelectorAll('#areaCetakTu img'));
         await Promise.all(imgs.map(img => new Promise(resolve => {
             if (img.complete) return resolve();
@@ -391,14 +546,22 @@ async function prosesGeneratePdfTu() {
     }
 }
 
+// ============================================================================
+// EXPORT EXCEL
+// ============================================================================
 function eksporExcelTu() {
     if (!listJurnalTuHariIni || listJurnalTuHariIni.length === 0) {
         alert('Tidak ada data untuk diexport.');
         return;
     }
-    const headers = ['No', 'Tanggal', 'Sesi', 'Uraian', 'Foto URL', 'Petugas', 'Waktu Input'];
-    const rows = listJurnalTuHariIni.map((r, idx) => [
-        idx + 1, r.tanggal, r.sesi, r.uraian, r.foto_url || '-', r.nama_tu || r.username_tu || '-', r.created_at || '-'
-    ]);
+    const headers = ['No', 'Tanggal', 'Sesi', 'Uraian', 'Jumlah Foto', 'Foto URLs', 'Petugas', 'Waktu Input'];
+    const rows = listJurnalTuHariIni.map((r, idx) => {
+        const urls = parseFotoUrls(r.foto_url);
+        return [
+            idx + 1, r.tanggal, r.sesi, r.uraian, urls.length,
+            urls.join(' | ') || '-',
+            r.nama_tu || r.username_tu || '-', r.created_at || '-'
+        ];
+    });
     exportToExcel('Jurnal_TU', 'Jurnal TU', headers, rows);
 }
