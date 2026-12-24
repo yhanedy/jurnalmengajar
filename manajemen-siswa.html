@@ -8,12 +8,12 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <script src="js/config.js?v=msiswa_v1"></script>
-    <script src="js/export-excel.js?v=1"></script>
+    <script src="js/config.js?v=msiswa_v2"></script>
+    <script src="js/password-modal.js?v=1"></script>
 </head>
 <body class="bg-slate-100 font-sans min-h-screen flex flex-col justify-between text-slate-800">
 
-    <!-- PROTEKSI: KHUSUS ADMIN / SUPERADMIN -->
+    <!-- PROTEKSI AKSES: KHUSUS ADMIN / SUPERADMIN -->
     <script>
         (function proteksiAdmin() {
             const raw = localStorage.getItem('smada_user');
@@ -29,7 +29,6 @@
                 if (!user.username || !user.token || !isAllowed) {
                     alert('Akses Ditolak! Halaman ini khusus Administrator / Super Admin.');
                     window.location.replace('index.html');
-                    return;
                 }
             } catch (_) {
                 localStorage.removeItem('smada_user');
@@ -45,7 +44,7 @@
             <div class="flex items-center space-x-3">
                 <img src="https://lh3.googleusercontent.com/d/1YQYf0kgtLInAzpSJKJ_3Da86dIoVXU6n"
                      onError="this.onerror=null;this.src='https://placehold.co/100x100/003366/ffffff?text=SMADA'"
-                     class="w-10 h-10 rounded-full border-2 border-white object-cover" alt="Logo">
+                     class="w-10 h-10 rounded-xl border-2 border-white object-contain bg-white/10 p-1" alt="Logo">
                 <div>
                     <h1 class="font-bold text-base sm:text-lg leading-tight">SMAN 2 KARANGANYAR</h1>
                     <p class="text-[11px] sm:text-xs text-blue-200">Modul Administrasi Siswa, Guru, Kelulusan & Kenaikan Kelas</p>
@@ -85,23 +84,23 @@
             </div>
         </div>
 
-        <!-- TAB NAVIGASI -->
+        <!-- TAB NAVIGASI (DATA GURU = NO. 1) -->
         <div class="bg-white rounded-xl shadow-md p-2 border border-slate-200 flex flex-wrap gap-2 text-xs font-bold no-print">
-            <button onclick="showTab('tab-penjurusan')" id="btn-tab-penjurusan" class="tab-btn px-3.5 py-2.5 rounded-lg bg-blue-900 text-white transition flex items-center space-x-2 cursor-pointer">
+            <button onclick="showTab('tab-guru')" id="btn-tab-guru" class="tab-btn px-3.5 py-2.5 rounded-lg bg-blue-900 text-white transition flex items-center space-x-2 cursor-pointer">
+                <i class="fa-solid fa-chalkboard-user text-yellow-300"></i>
+                <span>1. Kelola Data Guru / Petugas</span>
+            </button>
+            <button onclick="showTab('tab-penjurusan')" id="btn-tab-penjurusan" class="tab-btn px-3.5 py-2.5 rounded-lg text-slate-600 hover:bg-slate-100 transition flex items-center space-x-2 cursor-pointer">
                 <i class="fa-solid fa-diagram-project"></i>
-                <span>1. Penjurusan & Kenaikan Kelas</span>
+                <span>2. Penjurusan & Kenaikan Kelas</span>
             </button>
             <button onclick="showTab('tab-lulus')" id="btn-tab-lulus" class="tab-btn px-3.5 py-2.5 rounded-lg text-slate-600 hover:bg-slate-100 transition flex items-center space-x-2 cursor-pointer">
                 <i class="fa-solid fa-user-graduate"></i>
-                <span>2. Kelulusan (Kelas XII)</span>
+                <span>3. Kelulusan (Kelas XII)</span>
             </button>
             <button onclick="showTab('tab-siswabaru')" id="btn-tab-siswabaru" class="tab-btn px-3.5 py-2.5 rounded-lg text-slate-600 hover:bg-slate-100 transition flex items-center space-x-2 cursor-pointer">
                 <i class="fa-solid fa-users-gear text-emerald-600"></i>
-                <span>3. Kelola Data Siswa</span>
-            </button>
-            <button onclick="showTab('tab-guru')" id="btn-tab-guru" class="tab-btn px-3.5 py-2.5 rounded-lg text-slate-600 hover:bg-slate-100 transition flex items-center space-x-2 cursor-pointer">
-                <i class="fa-solid fa-chalkboard-user text-indigo-600"></i>
-                <span>4. Kelola Data Guru / Petugas</span>
+                <span>4. Kelola Data Siswa</span>
             </button>
             <button onclick="showTab('tab-mutasi')" id="btn-tab-mutasi" class="tab-btn px-3.5 py-2.5 rounded-lg text-slate-600 hover:bg-slate-100 transition flex items-center space-x-2 cursor-pointer">
                 <i class="fa-solid fa-right-left text-amber-600"></i>
@@ -110,9 +109,139 @@
         </div>
 
         <!-- ==================================================================== -->
-        <!-- TAB 1: PENJURUSAN & KENAIKAN KELAS                                   -->
+        <!-- TAB 1: KELOLA DATA GURU / PETUGAS                                     -->
         <!-- ==================================================================== -->
-        <section id="tab-penjurusan" class="tab-content block space-y-6">
+        <section id="tab-guru" class="tab-content block space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Card Tambah Manual Guru -->
+                <div id="card-tambah-guru-manual" class="bg-white p-6 rounded-2xl shadow-md border border-slate-200 space-y-4">
+                    <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2 border-b pb-2">
+                        <i class="fas fa-user-plus text-indigo-600"></i>
+                        <span>Tambah Manual Guru / Petugas</span>
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label for="manual-guru-user" class="block text-xs font-semibold text-slate-600 mb-1">Username / NIP</label>
+                            <input type="text" id="manual-guru-user" autocomplete="off" placeholder="Masukkan NIP / Username"
+                                class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label for="manual-guru-pass" class="block text-xs font-semibold text-slate-600 mb-1">Password Default</label>
+                            <input type="text" id="manual-guru-pass" autocomplete="off" value="guru123" placeholder="Default: guru123"
+                                class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="manual-guru-nama" class="block text-xs font-semibold text-slate-600 mb-1">Nama Lengkap Guru</label>
+                        <input type="text" id="manual-guru-nama" autocomplete="off" placeholder="Contoh: Yunita Kurniawan, S.Pd"
+                            class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Peran / Hak Akses (Bisa Pilih &gt; 1)</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs border border-slate-200 rounded-xl p-3 bg-slate-50">
+                            <label class="flex items-center space-x-2 cursor-pointer hover:text-emerald-700">
+                                <input type="checkbox" value="mapel" class="cb-manual-guru-role rounded text-emerald-600">
+                                <span>Guru Mapel (Jurnal)</span>
+                            </label>
+                            <label class="flex items-center space-x-2 cursor-pointer hover:text-blue-700">
+                                <input type="checkbox" value="piket" class="cb-manual-guru-role rounded text-blue-600">
+                                <span>Guru Piket</span>
+                            </label>
+                            <label class="flex items-center space-x-2 cursor-pointer hover:text-purple-700">
+                                <input type="checkbox" value="bk" class="cb-manual-guru-role rounded text-purple-600">
+                                <span>Guru BK / STP2K</span>
+                            </label>
+                            <label class="flex items-center space-x-2 cursor-pointer hover:text-amber-700">
+                                <input type="checkbox" value="admin" class="cb-manual-guru-role rounded text-amber-600">
+                                <span>Super Administrator</span>
+                            </label>
+                            <label class="flex items-center space-x-2 cursor-pointer hover:text-teal-700">
+                                <input type="checkbox" value="admin_jurnal" class="cb-manual-guru-role rounded text-teal-600">
+                                <span class="font-semibold text-teal-700">Admin Jurnal</span>
+                            </label>
+                            <label class="flex items-center space-x-2 cursor-pointer hover:text-indigo-700">
+                                <input type="checkbox" value="kepsek" class="cb-manual-guru-role rounded text-indigo-600">
+                                <span class="font-semibold text-indigo-700">Kepala Sekolah</span>
+                            </label>
+                            <label class="flex items-center space-x-2 cursor-pointer hover:text-amber-800">
+                                <input type="checkbox" value="tu" class="cb-manual-guru-role rounded text-amber-600">
+                                <span class="font-semibold text-amber-800">Tata Usaha (TU)</span>
+                            </label>
+                            <label class="flex items-center space-x-2 cursor-pointer hover:text-rose-700">
+                                <input type="checkbox" value="osis" class="cb-manual-guru-role rounded text-rose-600">
+                                <span class="font-semibold text-rose-700">Pengurus OSIS</span>
+                            </label>
+                        </div>
+                    </div>
+                    <button type="button" onclick="simpanGuruManual()"
+                        class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-lg text-xs transition shadow cursor-pointer">
+                        Simpan Data Guru
+                    </button>
+                </div>
+
+                <!-- Card Import Excel Guru -->
+                <div class="bg-white rounded-xl shadow-md p-5 border border-indigo-200 bg-indigo-50/10 space-y-3">
+                    <h3 class="font-bold text-indigo-900 text-sm flex items-center space-x-2 border-b border-indigo-100 pb-2">
+                        <i class="fa-solid fa-file-excel text-indigo-600"></i>
+                        <span>Import Data Guru via Excel (.xlsx)</span>
+                    </h3>
+                    <p class="text-xs text-slate-500">Header wajib: <code class="font-mono font-bold text-indigo-800">username</code> | <code class="font-mono font-bold text-indigo-800">nama</code> | <code class="font-mono font-bold text-indigo-800">password</code> | <code class="font-mono font-bold text-indigo-800">role</code>.</p>
+                    <input type="file" id="excel-guru-file" accept=".xlsx, .xls" class="block w-full text-xs text-slate-500 file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-100 file:text-indigo-800 hover:file:bg-indigo-200 cursor-pointer border border-slate-200 rounded-lg p-1"/>
+                    <button onclick="prosesImportGuruExcel()" class="w-full bg-indigo-700 hover:bg-indigo-800 text-white font-bold py-2.5 rounded-lg text-xs transition shadow cursor-pointer">
+                        Proses Import File Excel Guru
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-md p-6 border border-slate-200 space-y-4">
+                <div class="flex flex-wrap justify-between items-center pb-3 border-b border-slate-100 gap-2">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-base">Daftar Akun Guru & Petugas Terdaftar</h3>
+                        <p class="text-xs text-slate-500">Reset password guru ke default <code class="bg-slate-100 px-1 py-0.5 rounded text-red-600 font-mono font-bold">guru123</code> atau ubah role kapan saja.</p>
+                    </div>
+                    <button onclick="muatDataGuruTab4()" class="bg-blue-900 hover:bg-blue-800 text-white text-xs px-3 py-1.5 rounded-lg transition cursor-pointer">Refresh</button>
+                </div>
+
+                <div class="overflow-x-auto max-h-96">
+                    <table class="w-full text-xs text-left text-slate-600">
+                        <thead class="bg-slate-100 text-slate-700 uppercase font-semibold sticky top-0">
+                            <tr>
+                                <th class="p-3">Username / NIP</th>
+                                <th class="p-3">Nama Guru</th>
+                                <th class="p-3 text-center">Peran (Role)</th>
+                                <th class="p-3 text-center">Edit Role</th>
+                                <th class="p-3 text-center">Reset Password</th>
+                                <th class="p-3 text-center">Aksi Hapus</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabel-tab4-body" class="divide-y divide-slate-100">
+                            <tr><td colspan="6" class="p-4 text-center text-slate-400">Memuat data guru...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination Tab 4 (Data Guru) -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
+                    <span id="info-page-tab4" class="font-bold text-slate-500">Menampilkan 0 dari 0 data</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="gantiHalaman('tab4', -1)" id="btn-prev-tab4"
+                            class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 font-bold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+                            <i class="fa-solid fa-chevron-left mr-1"></i> Prev
+                        </button>
+                        <span id="page-label-tab4" class="font-mono font-black text-blue-900">1 / 1</span>
+                        <button type="button" onclick="gantiHalaman('tab4', 1)" id="btn-next-tab4"
+                            class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 font-bold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+                            Next <i class="fa-solid fa-chevron-right ml-1"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================================================================== -->
+        <!-- TAB 2: PENJURUSAN & KENAIKAN KELAS                                   -->
+        <!-- ==================================================================== -->
+        <section id="tab-penjurusan" class="tab-content hidden space-y-6">
             <div id="banner-status-siklus" class="bg-blue-50 border border-blue-200 text-blue-900 px-4 py-3 rounded-xl text-xs font-semibold flex items-center justify-between gap-2">
                 <span id="teks-status-siklus"><i class="fa-solid fa-circle-info mr-1.5"></i>Memeriksa status kelulusan Kelas XII...</span>
                 <button type="button" onclick="showTab('tab-lulus')" class="underline font-bold text-indigo-700 hover:text-indigo-900 cursor-pointer whitespace-nowrap">Cek Tab Kelulusan &rarr;</button>
@@ -163,10 +292,10 @@
                         <p class="text-xs text-slate-500">Ubah kelas baru atau tetapkan status <code class="text-red-600 font-bold">Tinggal Kelas</code> secara individu per-siswa.</p>
                     </div>
                     <div class="flex items-center space-x-2">
-                        <select id="filter-kelas-tab1" onchange="muatSiswaTab1()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs outline-none">
+                        <select id="filter-kelas-tab1" onchange="resetKeHalaman1('tab1'); muatSiswaTab1()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs outline-none">
                             <option value="semua">Semua Kelas</option>
                         </select>
-                        <input type="text" id="search-tab1" onkeyup="muatSiswaTab1()" placeholder="Cari NISN / Nama..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs outline-none">
+                        <input type="text" id="search-tab1" onkeyup="resetKeHalaman1('tab1'); muatSiswaTab1()" placeholder="Cari NISN / Nama..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs outline-none">
                     </div>
                 </div>
 
@@ -187,11 +316,27 @@
                         </tbody>
                     </table>
                 </div>
+
+                <!-- Pagination Tab 1 -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
+                    <span id="info-page-tab1" class="font-bold text-slate-500">Menampilkan 0 dari 0 data</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="gantiHalaman('tab1', -1)" id="btn-prev-tab1"
+                            class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 font-bold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+                            <i class="fa-solid fa-chevron-left mr-1"></i> Prev
+                        </button>
+                        <span id="page-label-tab1" class="font-mono font-black text-blue-900">1 / 1</span>
+                        <button type="button" onclick="gantiHalaman('tab1', 1)" id="btn-next-tab1"
+                            class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 font-bold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+                            Next <i class="fa-solid fa-chevron-right ml-1"></i>
+                        </button>
+                    </div>
+                </div>
             </div>
         </section>
 
         <!-- ==================================================================== -->
-        <!-- TAB 2: KELULUSAN                                                     -->
+        <!-- TAB 3: KELULUSAN (KELAS XII)                                         -->
         <!-- ==================================================================== -->
         <section id="tab-lulus" class="tab-content hidden space-y-6">
             <div class="bg-white rounded-xl shadow-md p-6 border border-slate-200 space-y-4">
@@ -201,7 +346,7 @@
                             <i class="fa-solid fa-user-graduate text-indigo-600"></i>
                             <span>Proses Kelulusan Siswa Kelas XII (Alumni TA <span id="lulus-ta-label">2026/2027</span>)</span>
                         </h3>
-                        <p class="text-xs text-slate-500">Siswa yang diluluskan akan diubah statusnya menjadi <code class="text-emerald-700 font-bold">Lulus</code>.</p>
+                        <p class="text-xs text-slate-500">Siswa yang diluluskan akan diubah statusnya menjadi <code class="text-emerald-700 font-bold">Lulus</code>. Setelah seluruh Kelas XII diproses, lanjutkan ke Tab Penjurusan & Kenaikan Kelas untuk memindahkan Tahun Ajaran ke tahun berikutnya.</p>
                     </div>
                     <button onclick="luluskanMasalSelected()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs px-4 py-2 rounded-lg transition flex items-center space-x-1.5 shadow cursor-pointer">
                         <i class="fa-solid fa-check-double"></i>
@@ -226,11 +371,27 @@
                         </tbody>
                     </table>
                 </div>
+
+                <!-- Pagination Tab 2 -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
+                    <span id="info-page-tab2" class="font-bold text-slate-500">Menampilkan 0 dari 0 data</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="gantiHalaman('tab2', -1)" id="btn-prev-tab2"
+                            class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 font-bold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+                            <i class="fa-solid fa-chevron-left mr-1"></i> Prev
+                        </button>
+                        <span id="page-label-tab2" class="font-mono font-black text-blue-900">1 / 1</span>
+                        <button type="button" onclick="gantiHalaman('tab2', 1)" id="btn-next-tab2"
+                            class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 font-bold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+                            Next <i class="fa-solid fa-chevron-right ml-1"></i>
+                        </button>
+                    </div>
+                </div>
             </div>
         </section>
 
         <!-- ==================================================================== -->
-        <!-- TAB 3: KELOLA DATA SISWA                                             -->
+        <!-- TAB 4: KELOLA DATA SISWA                                             -->
         <!-- ==================================================================== -->
         <section id="tab-siswabaru" class="tab-content hidden space-y-6">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -263,7 +424,7 @@
                         <i class="fa-solid fa-file-excel text-emerald-600"></i>
                         <span>Import Master Siswa Excel (.xlsx)</span>
                     </h3>
-                    <p class="text-xs text-slate-500">Header wajib: <code class="font-mono font-bold text-emerald-800">nisn</code> | <code class="font-mono font-bold text-emerald-800">nama</code> | <code class="font-mono font-bold text-emerald-800">kelas</code>.</p>
+                    <p class="text-xs text-slate-500">Unggah berkas Excel siswa. Header wajib: <code class="font-mono font-bold text-emerald-800">nisn</code> | <code class="font-mono font-bold text-emerald-800">nama</code> | <code class="font-mono font-bold text-emerald-800">kelas</code>.</p>
                     <input type="file" id="excel-siswa-baru" accept=".xlsx, .xls" class="block w-full text-xs text-slate-500 file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-100 file:text-emerald-800 hover:file:bg-emerald-200 cursor-pointer border border-slate-200 rounded-lg p-1"/>
                     <button onclick="prosesImportSiswaBaru()" id="btn-import-baru" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 rounded-lg text-xs transition shadow cursor-pointer">
                         Proses Import File Excel Siswa
@@ -278,7 +439,7 @@
                         <p class="text-xs text-slate-500">Siswa yang ditandai <code class="text-purple-700 font-bold">Bebas Presensi / Disabilitas</code> tidak dihitung Alpha di Laporan Publik.</p>
                     </div>
                     <div class="flex items-center space-x-2">
-                        <input type="text" id="search-tab3" onkeyup="muatSiswaTab3()" placeholder="Cari NISN / Nama..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs outline-none">
+                        <input type="text" id="search-tab3" onkeyup="resetKeHalaman1('tab3'); muatSiswaTab3()" placeholder="Cari NISN / Nama..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs outline-none">
                         <button onclick="muatSiswaTab3()" class="bg-blue-900 hover:bg-blue-800 text-white text-xs px-3 py-1.5 rounded-lg transition cursor-pointer">Refresh</button>
                     </div>
                 </div>
@@ -300,115 +461,21 @@
                         </tbody>
                     </table>
                 </div>
-            </div>
-        </section>
 
-        <!-- ==================================================================== -->
-        <!-- TAB 4: KELOLA DATA GURU / PETUGAS                                    -->
-        <!-- ==================================================================== -->
-        <section id="tab-guru" class="tab-content hidden space-y-6">
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <!-- Card Tambah Manual Guru -->
-                <div id="card-tambah-guru-manual" class="bg-white p-6 rounded-2xl shadow-md border border-slate-200 space-y-4">
-                    <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2 border-b pb-2">
-                        <i class="fas fa-user-plus text-indigo-600"></i>
-                        <span>Tambah Manual Guru / Petugas</span>
-                    </h3>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div>
-                            <label for="manual-guru-user" class="block text-xs font-semibold text-slate-600 mb-1">Username / NIP</label>
-                            <input type="text" id="manual-guru-user" autocomplete="off" placeholder="Masukkan NIP / Username"
-                                class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
-                        </div>
-                        <div>
-                            <label for="manual-guru-pass" class="block text-xs font-semibold text-slate-600 mb-1">Password Default</label>
-                            <input type="text" id="manual-guru-pass" autocomplete="off" value="guru123" placeholder="Default: guru123"
-                                class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
-                        </div>
+                <!-- Pagination Tab 3 -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
+                    <span id="info-page-tab3" class="font-bold text-slate-500">Menampilkan 0 dari 0 data</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="gantiHalaman('tab3', -1)" id="btn-prev-tab3"
+                            class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 font-bold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+                            <i class="fa-solid fa-chevron-left mr-1"></i> Prev
+                        </button>
+                        <span id="page-label-tab3" class="font-mono font-black text-blue-900">1 / 1</span>
+                        <button type="button" onclick="gantiHalaman('tab3', 1)" id="btn-next-tab3"
+                            class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 font-bold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+                            Next <i class="fa-solid fa-chevron-right ml-1"></i>
+                        </button>
                     </div>
-                    <div>
-                        <label for="manual-guru-nama" class="block text-xs font-semibold text-slate-600 mb-1">Nama Lengkap Guru</label>
-                        <input type="text" id="manual-guru-nama" autocomplete="off" placeholder="Contoh: Yunita Kurniawan, S.Pd"
-                            class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Peran / Hak Akses (Bisa Pilih > 1)</label>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs border border-slate-200 rounded-xl p-3 bg-slate-50">
-                            <label class="flex items-center space-x-2 cursor-pointer hover:text-emerald-700">
-                                <input type="checkbox" value="mapel" class="cb-manual-guru-role rounded text-emerald-600">
-                                <span>Guru Mapel (Jurnal)</span>
-                            </label>
-                            <label class="flex items-center space-x-2 cursor-pointer hover:text-blue-700">
-                                <input type="checkbox" value="piket" class="cb-manual-guru-role rounded text-blue-600">
-                                <span>Guru Piket</span>
-                            </label>
-                            <label class="flex items-center space-x-2 cursor-pointer hover:text-purple-700">
-                                <input type="checkbox" value="bk" class="cb-manual-guru-role rounded text-purple-600">
-                                <span>Guru BK / STP2K</span>
-                            </label>
-                            <label class="flex items-center space-x-2 cursor-pointer hover:text-amber-700">
-                                <input type="checkbox" value="admin" class="cb-manual-guru-role rounded text-amber-600">
-                                <span>Super Administrator</span>
-                            </label>
-                            <label class="flex items-center space-x-2 cursor-pointer hover:text-teal-700">
-                                <input type="checkbox" value="admin_jurnal" class="cb-manual-guru-role rounded text-teal-600">
-                                <span class="font-semibold text-teal-700">Admin Jurnal (Khusus Jurnal)</span>
-                            </label>
-                            <label class="flex items-center space-x-2 cursor-pointer hover:text-indigo-700">
-                                <input type="checkbox" value="kepsek" class="cb-manual-guru-role rounded text-indigo-600">
-                                <span class="font-semibold text-indigo-700">Kepala Sekolah</span>
-                            </label>
-                            <label class="flex items-center space-x-2 cursor-pointer hover:text-amber-800">
-                                <input type="checkbox" value="tu" class="cb-manual-guru-role rounded text-amber-600">
-                                <span class="font-semibold text-amber-800">Tata Usaha (TU)</span>
-                            </label>
-                        </div>
-                    </div>
-                    <button type="button" onclick="simpanGuruManual()"
-                        class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-lg text-xs transition shadow cursor-pointer">
-                        Simpan Data Guru
-                    </button>
-                </div>
-
-                <!-- Card Import Excel Guru -->
-                <div class="bg-white rounded-xl shadow-md p-5 border border-indigo-200 bg-indigo-50/10 space-y-3">
-                    <h3 class="font-bold text-indigo-900 text-sm flex items-center space-x-2 border-b border-indigo-100 pb-2">
-                        <i class="fa-solid fa-file-excel text-indigo-600"></i>
-                        <span>Import Data Guru via Excel (.xlsx)</span>
-                    </h3>
-                    <p class="text-xs text-slate-500">Header wajib: <code class="font-mono font-bold text-indigo-800">username</code> | <code class="font-mono font-bold text-indigo-800">nama</code> | <code class="font-mono font-bold text-indigo-800">password</code> | <code class="font-mono font-bold text-indigo-800">role</code>.</p>
-                    <input type="file" id="excel-guru-file" accept=".xlsx, .xls" class="block w-full text-xs text-slate-500 file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-100 file:text-indigo-800 hover:file:bg-indigo-200 cursor-pointer border border-slate-200 rounded-lg p-1"/>
-                    <button onclick="prosesImportGuruExcel()" class="w-full bg-indigo-700 hover:bg-indigo-800 text-white font-bold py-2.5 rounded-lg text-xs transition shadow cursor-pointer">
-                        Proses Import File Excel Guru
-                    </button>
-                </div>
-            </div>
-
-            <div class="bg-white rounded-xl shadow-md p-6 border border-slate-200 space-y-4">
-                <div class="flex flex-wrap justify-between items-center pb-3 border-b border-slate-100 gap-2">
-                    <div>
-                        <h3 class="font-bold text-slate-800 text-base">Daftar Akun Guru & Petugas Terdaftar</h3>
-                        <p class="text-xs text-slate-500">Reset password guru ke default <code class="bg-slate-100 px-1 py-0.5 rounded text-red-600 font-mono font-bold">guru123</code> atau ubah role kapan saja.</p>
-                    </div>
-                    <button onclick="muatDataGuruTab4()" class="bg-blue-900 hover:bg-blue-800 text-white text-xs px-3 py-1.5 rounded-lg transition cursor-pointer">Refresh</button>
-                </div>
-
-                <div class="overflow-x-auto max-h-96">
-                    <table class="w-full text-xs text-left text-slate-600">
-                        <thead class="bg-slate-100 text-slate-700 uppercase font-semibold sticky top-0">
-                            <tr>
-                                <th class="p-3">Username / NIP</th>
-                                <th class="p-3">Nama Guru</th>
-                                <th class="p-3 text-center">Peran (Role)</th>
-                                <th class="p-3 text-center">Edit Role</th>
-                                <th class="p-3 text-center">Reset Password</th>
-                                <th class="p-3 text-center">Aksi Hapus</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabel-tab4-body" class="divide-y divide-slate-100">
-                            <tr><td colspan="6" class="p-4 text-center text-slate-400">Memuat data guru...</td></tr>
-                        </tbody>
-                    </table>
                 </div>
             </div>
         </section>
@@ -461,9 +528,26 @@
                             </tbody>
                         </table>
                     </div>
+
+                    <!-- Pagination Tab 5 -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
+                        <span id="info-page-tab5" class="font-bold text-slate-500">Menampilkan 0 dari 0 data</span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="gantiHalaman('tab5', -1)" id="btn-prev-tab5"
+                                class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 font-bold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+                                <i class="fa-solid fa-chevron-left mr-1"></i> Prev
+                            </button>
+                            <span id="page-label-tab5" class="font-mono font-black text-blue-900">1 / 1</span>
+                            <button type="button" onclick="gantiHalaman('tab5', 1)" id="btn-next-tab5"
+                                class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 font-bold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+                                Next <i class="fa-solid fa-chevron-right ml-1"></i>
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </section>
+
     </main>
 
     <!-- MODAL EDIT ROLE GURU -->
@@ -479,7 +563,7 @@
             <input type="hidden" id="edit-role-guru-user">
             <div class="space-y-2">
                 <label class="block text-xs font-semibold text-slate-600">Pilih Hak Akses (Multi-Role):</label>
-                <div class="space-y-2 text-xs border border-slate-200 rounded-xl p-3 bg-slate-50">
+                <div class="space-y-2 text-xs border border-slate-200 rounded-xl p-3 bg-slate-50 max-h-64 overflow-y-auto">
                     <label class="flex items-center space-x-2 cursor-pointer hover:text-emerald-700">
                         <input type="checkbox" value="mapel" class="cb-edit-role-item rounded text-emerald-600">
                         <span class="font-semibold">Guru Mapel (Jurnal Mengajar)</span>
@@ -508,6 +592,10 @@
                         <input type="checkbox" value="tu" class="cb-edit-role-item rounded text-amber-600">
                         <span class="font-semibold text-amber-800">Tata Usaha (TU)</span>
                     </label>
+                    <label class="flex items-center space-x-2 cursor-pointer hover:text-rose-700">
+                        <input type="checkbox" value="osis" class="cb-edit-role-item rounded text-rose-600">
+                        <span class="font-semibold text-rose-700">Pengurus OSIS</span>
+                    </label>
                 </div>
             </div>
             <div class="flex space-x-2 pt-2">
@@ -521,7 +609,7 @@
         </div>
     </div>
 
-    <!-- MODAL EDIT TAHUN AJARAN -->
+    <!-- MODAL EDIT MANUAL TAHUN AJARAN -->
     <div id="modal-edit-ta" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 border border-slate-200 text-left">
             <div class="border-b pb-3">
@@ -550,6 +638,6 @@
         <p>&copy; yhanedy@2026 SMAN 2 Karanganyar. Sistem Informasi Presensi & Kedisiplinan Digital.</p>
     </footer>
 
-    <script src="js/manajemen-siswa.js?v=msiswa_v1"></script>
+    <script src="js/manajemen-siswa.js?v=msiswa_v2"></script>
 </body>
 </html>
