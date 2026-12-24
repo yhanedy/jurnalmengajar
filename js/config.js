@@ -7,7 +7,7 @@ const API_LOGIN_URL = `${API_WORKER_BASE}/auth/login`;
 const API_PUBLIC_LAPORAN_URL = `${API_WORKER_BASE}/public/laporan`;
 
 // =========================================================================
-// UTILITAS DASAR (XSS-SAFE & NORMALISASI)
+// UTILITAS DASAR
 // =========================================================================
 function escapeHtml(str) {
     if (str === null || str === undefined) return '';
@@ -21,7 +21,7 @@ function escapeHtml(str) {
 
 function normalizeKelas(val) {
     return String(val || '')
-        .replace(/[\u0000-\u001F\u007F]/g, '')   // buang control char
+        .replace(/[\u0000-\u001F\u007F]/g, '')
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, 50);
@@ -47,7 +47,6 @@ function normalizeText(val, maxLen = 500) {
 async function loginUser(identifier, password) {
     const cleanId = String(identifier || '').trim();
     const cleanPass = String(password || '');
-
     if (!cleanId || !cleanPass) {
         throw new Error('Username/NISN dan password wajib diisi.');
     }
@@ -99,10 +98,6 @@ function requireLogin() {
     return user;
 }
 
-/**
- * Cek apakah user memiliki salah satu role yang diizinkan.
- * Mendukung multi-role dipisahkan koma, mis: "admin,kepsek".
- */
 function userHasRole(user, roleKeyword) {
     const r = String(user?.role || '').toLowerCase();
     const kw = String(roleKeyword || '').toLowerCase();
@@ -111,10 +106,6 @@ function userHasRole(user, roleKeyword) {
     return parts.some(p => p.includes(kw));
 }
 
-/**
- * Guard halaman: wajib login + harus punya salah satu role.
- * Contoh: requireRole(['admin', 'superadmin'])
- */
 function requireRole(allowedRoles = []) {
     const user = requireLogin();
     if (!user) return null;
@@ -138,7 +129,6 @@ function redirectByRole(role) {
     const isTU = r.includes('tu') || r.includes('tata_usaha') || r.includes('tatausaha');
     const isOsis = r.includes('osis');
 
-    // Multi-role atau admin → hub index.html
     if (hasMulti || isAdmin) {
         window.location.replace('index.html');
         return;
@@ -163,46 +153,32 @@ function redirectByRole(role) {
 }
 
 // =========================================================================
-// PROTEKSI SQL (DEFENSE IN DEPTH DI SISI CLIENT)
+// PROTEKSI SQL (DEFENSE IN DEPTH)
 // =========================================================================
-/**
- * Membersihkan komentar SQL dan whitespace berlebih sebelum validasi.
- * Catatan: Worker tetap wajib memakai parameterized query (args).
- */
 function stripSqlComments(sql) {
     return String(sql || '')
-        .replace(/\/\*[\s\S]*?\*\//g, ' ')     // /* ... */
-        .replace(/--[^\r\n]*/g, ' ')            // -- komentar
+        .replace(/\/\*[\s\S]*?\*\//g, ' ')
+        .replace(/--[^\r\n]*/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
 }
 
-/**
- * Validasi awal SQL agar tidak mengirim operasi berbahaya.
- * Bukan pengganti prepared statement di server — hanya lapisan tambahan.
- */
 function validateSqlClient(sql) {
     if (typeof sql !== 'string' || !sql.trim()) {
         throw new Error('Query SQL kosong/tidak valid.');
     }
     const clean = stripSqlComments(sql);
-
-    // Tolak multiple statement (; di tengah/akhir diizinkan 1 saja)
     const withoutTrailing = clean.replace(/;+\s*$/, '');
     if (withoutTrailing.includes(';')) {
         throw new Error('Multiple SQL statement tidak diizinkan.');
     }
 
     const upper = withoutTrailing.toUpperCase();
-
-    // Hanya izinkan perintah aman yang dipakai aplikasi
     const allowedStart = ['SELECT ', 'INSERT ', 'UPDATE ', 'DELETE ', 'CREATE TABLE ', 'PRAGMA TABLE_INFO'];
-    const isAllowedStart = allowedStart.some(prefix => upper.startsWith(prefix));
-    if (!isAllowedStart) {
+    if (!allowedStart.some(prefix => upper.startsWith(prefix))) {
         throw new Error('Perintah SQL tidak diizinkan.');
     }
 
-    // Tolak kata kunci berbahaya (DDL/DCL/serangan umum)
     const blockedPatterns = [
         /\bDROP\b/i,
         /\bALTER\b/i,
@@ -230,10 +206,6 @@ function validateSqlClient(sql) {
     return withoutTrailing;
 }
 
-/**
- * Sanitasi parameter: hanya string/number/boolean/null.
- * Tidak mengizinkan objek/array yang bisa disalahgunakan.
- */
 function sanitizeParams(params) {
     if (!Array.isArray(params)) return [];
     return params.map(p => {
@@ -249,7 +221,6 @@ function sanitizeParams(params) {
 // QUERY TURSO (via Worker, kirim JWT)
 // =========================================================================
 async function queryTurso(sql, params = []) {
-    // Validasi SQL di sisi client
     const cleanSql = validateSqlClient(sql);
     const cleanParams = sanitizeParams(params);
 
@@ -422,6 +393,20 @@ function getAvailablePortals(sessionUser) {
         });
     }
 
+    if (isKepsek || isAdmin || isTU) {
+        portals.push({
+            label: 'Monitoring Jurnal TU',
+            desc: 'Eksekutif: periksa jurnal pagi/siang TU + foto kegiatan',
+            url: 'monitoring-tu.html',
+            icon: 'fa-briefcase',
+            iconBg: 'bg-cyan-500/25',
+            iconColor: 'text-cyan-300',
+            border: 'border-cyan-400/30',
+            bg: 'bg-cyan-950/40',
+            descColor: 'text-cyan-200/80'
+        });
+    }
+
     if (isOsis || isAdmin) {
         portals.push({
             label: 'Portal OSIS',
@@ -481,6 +466,7 @@ function getInternalMenuItems(sessionUser) {
         items.push({ label: 'Manajemen Siswa & Guru', icon: 'fa-users-gear', url: 'manajemen-siswa.html' });
         items.push({ label: 'Menu BK', icon: 'fa-user-doctor', url: 'bk.html' });
         items.push({ label: 'Jurnal TU', icon: 'fa-briefcase', url: 'tu.html' });
+        items.push({ label: 'Monitoring TU', icon: 'fa-briefcase', url: 'monitoring-tu.html' });
         items.push({ label: 'Dashboard Kepsek', icon: 'fa-chart-pie', url: 'kepsek-dashboard.html' });
         items.push({ label: 'Portal OSIS', icon: 'fa-clipboard-list', url: 'osis.html' });
         items.push({ label: 'Jurnal Mengajar', icon: 'fa-book-open', url: 'jurnal.html' });
@@ -490,6 +476,7 @@ function getInternalMenuItems(sessionUser) {
 
     if (isKepsek) {
         items.push({ label: 'Dashboard Kepsek', icon: 'fa-chart-pie', url: 'kepsek-dashboard.html' });
+        items.push({ label: 'Monitoring TU', icon: 'fa-briefcase', url: 'monitoring-tu.html' });
         items.push({ label: 'Laporan Publik', icon: 'fa-chart-column', url: 'laporan-publik.html' });
         return items;
     }
@@ -504,6 +491,7 @@ function getInternalMenuItems(sessionUser) {
         items.push({ label: 'Menu BK', icon: 'fa-user-doctor', url: 'bk.html' });
     } else if (isTU) {
         items.push({ label: 'Jurnal TU', icon: 'fa-briefcase', url: 'tu.html' });
+        items.push({ label: 'Monitoring TU', icon: 'fa-briefcase', url: 'monitoring-tu.html' });
     }
 
     items.push({ label: 'Jurnal Mengajar', icon: 'fa-book-open', url: 'jurnal.html' });
