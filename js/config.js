@@ -1,5 +1,5 @@
 // =========================================================================
-// KONFIGURASI API GATEWAY SMADA (JURNAL KBM + MULTI ROLE EDITION)
+// KONFIGURASI API GATEWAY SMADA (JURNAL KBM + MULTI ROLE + HARDENED)
 // =========================================================================
 const API_WORKER_BASE = "https://smada-api-gateway.yhanedy.workers.dev/api";
 const API_WORKER_URL = `${API_WORKER_BASE}/query`;
@@ -7,7 +7,7 @@ const API_LOGIN_URL = `${API_WORKER_BASE}/auth/login`;
 const API_PUBLIC_LAPORAN_URL = `${API_WORKER_BASE}/public/laporan`;
 
 // =========================================================================
-// UTILITAS DASAR
+// UTILITAS DASAR (XSS-SAFE & NORMALISASI)
 // =========================================================================
 function escapeHtml(str) {
     if (str === null || str === undefined) return '';
@@ -20,17 +20,42 @@ function escapeHtml(str) {
 }
 
 function normalizeKelas(val) {
-    return String(val || '').replace(/\s+/g, ' ').trim();
+    return String(val || '')
+        .replace(/[\u0000-\u001F\u007F]/g, '')   // buang control char
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 50);
+}
+
+function normalizeNisn(val) {
+    return String(val || '')
+        .replace(/[^0-9A-Za-z._-]/g, '')
+        .trim()
+        .slice(0, 30);
+}
+
+function normalizeText(val, maxLen = 500) {
+    return String(val || '')
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+        .trim()
+        .slice(0, maxLen);
 }
 
 // =========================================================================
 // AUTH: LOGIN / LOGOUT / SESSION
 // =========================================================================
 async function loginUser(identifier, password) {
+    const cleanId = String(identifier || '').trim();
+    const cleanPass = String(password || '');
+
+    if (!cleanId || !cleanPass) {
+        throw new Error('Username/NISN dan password wajib diisi.');
+    }
+
     const res = await fetch(API_LOGIN_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier, password })
+        body: JSON.stringify({ identifier: cleanId, password: cleanPass })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.success) {
@@ -38,7 +63,7 @@ async function loginUser(identifier, password) {
     }
     const user = {
         ...(data.user || {}),
-        role: data.role || data.user?.role || 'guru',
+        role: String(data.role || data.user?.role || 'guru').toLowerCase(),
         token: data.token
     };
     localStorage.setItem('smada_user', JSON.stringify(user));
@@ -49,6 +74,7 @@ async function loginUser(identifier, password) {
 function logoutUser() {
     localStorage.removeItem('smada_user');
     localStorage.removeItem('smada_token');
+    localStorage.removeItem('smada_role');
     window.location.replace('login.html');
 }
 
@@ -74,16 +100,33 @@ function requireLogin() {
 }
 
 /**
- * Menentukan apakah user punya akses ke suatu peran tertentu.
- * Mendukung multi-role yang dipisahkan koma, misal: "admin,kepsek".
+ * Cek apakah user memiliki salah satu role yang diizinkan.
+ * Mendukung multi-role dipisahkan koma, mis: "admin,kepsek".
  */
 function userHasRole(user, roleKeyword) {
     const r = String(user?.role || '').toLowerCase();
     const kw = String(roleKeyword || '').toLowerCase();
     if (!r || !kw) return false;
-
     const parts = r.split(',').map(s => s.trim()).filter(Boolean);
     return parts.some(p => p.includes(kw));
+}
+
+/**
+ * Guard halaman: wajib login + harus punya salah satu role.
+ * Contoh: requireRole(['admin', 'superadmin'])
+ */
+function requireRole(allowedRoles = []) {
+    const user = requireLogin();
+    if (!user) return null;
+    if (!Array.isArray(allowedRoles) || allowedRoles.length === 0) return user;
+
+    const ok = allowedRoles.some(kw => userHasRole(user, kw));
+    if (!ok) {
+        alert('Akses Ditolak! Anda tidak memiliki otoritas untuk halaman ini.');
+        window.location.replace('index.html');
+        return null;
+    }
+    return user;
 }
 
 function redirectByRole(role) {
@@ -93,14 +136,19 @@ function redirectByRole(role) {
     const isKepsek = r.includes('kepsek') || r.includes('kepala');
     const isBK = r.includes('bk') || r.includes('stp2k');
     const isTU = r.includes('tu') || r.includes('tata_usaha') || r.includes('tatausaha');
+    const isOsis = r.includes('osis');
 
-    // Jika multi-role atau admin (yang punya banyak akses), arahkan ke hub index.html
+    // Multi-role atau admin → hub index.html
     if (hasMulti || isAdmin) {
         window.location.replace('index.html');
         return;
     }
     if (isKepsek) {
         window.location.replace('kepsek-dashboard.html');
+        return;
+    }
+    if (isOsis) {
+        window.location.replace('osis.html');
         return;
     }
     if (isBK) {
@@ -115,9 +163,96 @@ function redirectByRole(role) {
 }
 
 // =========================================================================
+// PROTEKSI SQL (DEFENSE IN DEPTH DI SISI CLIENT)
+// =========================================================================
+/**
+ * Membersihkan komentar SQL dan whitespace berlebih sebelum validasi.
+ * Catatan: Worker tetap wajib memakai parameterized query (args).
+ */
+function stripSqlComments(sql) {
+    return String(sql || '')
+        .replace(/\/\*[\s\S]*?\*\//g, ' ')     // /* ... */
+        .replace(/--[^\r\n]*/g, ' ')            // -- komentar
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+/**
+ * Validasi awal SQL agar tidak mengirim operasi berbahaya.
+ * Bukan pengganti prepared statement di server — hanya lapisan tambahan.
+ */
+function validateSqlClient(sql) {
+    if (typeof sql !== 'string' || !sql.trim()) {
+        throw new Error('Query SQL kosong/tidak valid.');
+    }
+    const clean = stripSqlComments(sql);
+
+    // Tolak multiple statement (; di tengah/akhir diizinkan 1 saja)
+    const withoutTrailing = clean.replace(/;+\s*$/, '');
+    if (withoutTrailing.includes(';')) {
+        throw new Error('Multiple SQL statement tidak diizinkan.');
+    }
+
+    const upper = withoutTrailing.toUpperCase();
+
+    // Hanya izinkan perintah aman yang dipakai aplikasi
+    const allowedStart = ['SELECT ', 'INSERT ', 'UPDATE ', 'DELETE ', 'CREATE TABLE ', 'PRAGMA TABLE_INFO'];
+    const isAllowedStart = allowedStart.some(prefix => upper.startsWith(prefix));
+    if (!isAllowedStart) {
+        throw new Error('Perintah SQL tidak diizinkan.');
+    }
+
+    // Tolak kata kunci berbahaya (DDL/DCL/serangan umum)
+    const blockedPatterns = [
+        /\bDROP\b/i,
+        /\bALTER\b/i,
+        /\bATTACH\b/i,
+        /\bDETACH\b/i,
+        /\bVACUUM\b/i,
+        /\bREINDEX\b/i,
+        /\bPRAGMA\s+(WRITABLE_SCHEMA|JOURNAL_MODE|FOREIGN_KEYS)\b/i,
+        /\bLOAD_EXTENSION\b/i,
+        /\bSQLITE_MASTER\b/i,
+        /\bUNION\s+SELECT\b/i,
+        /\bINTO\s+OUTFILE\b/i,
+        /\bINTO\s+DUMPFILE\b/i,
+        /\bEXEC(UTE)?\b/i,
+        /\bSHUTDOWN\b/i,
+        /\bGRANT\b/i,
+        /\bREVOKE\b/i
+    ];
+    for (const pat of blockedPatterns) {
+        if (pat.test(withoutTrailing)) {
+            throw new Error('Query mengandung pola terlarang.');
+        }
+    }
+
+    return withoutTrailing;
+}
+
+/**
+ * Sanitasi parameter: hanya string/number/boolean/null.
+ * Tidak mengizinkan objek/array yang bisa disalahgunakan.
+ */
+function sanitizeParams(params) {
+    if (!Array.isArray(params)) return [];
+    return params.map(p => {
+        if (p === null || p === undefined) return null;
+        if (typeof p === 'number' && isFinite(p)) return p;
+        if (typeof p === 'boolean') return p ? 1 : 0;
+        if (typeof p === 'string') return p.slice(0, 5000);
+        return String(p);
+    });
+}
+
+// =========================================================================
 // QUERY TURSO (via Worker, kirim JWT)
 // =========================================================================
 async function queryTurso(sql, params = []) {
+    // Validasi SQL di sisi client
+    const cleanSql = validateSqlClient(sql);
+    const cleanParams = sanitizeParams(params);
+
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 30000);
 
@@ -134,7 +269,7 @@ async function queryTurso(sql, params = []) {
                 'Content-Type': 'application/json',
                 ...(token ? { 'Authorization': `Bearer ${token}` } : {})
             },
-            body: JSON.stringify({ sql, params }),
+            body: JSON.stringify({ sql: cleanSql, params: cleanParams }),
             signal: controller.signal
         });
 
@@ -196,6 +331,10 @@ function getNamaHariIndo(dateStr) {
     return hariArr[d.getDay()] || 'Senin';
 }
 
+function isTanggalValid(str) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(str || '').trim());
+}
+
 // =========================================================================
 // MENU INTERNAL & DAFTAR PORTAL (MULTI-ROLE)
 // =========================================================================
@@ -208,6 +347,7 @@ function getAvailablePortals(sessionUser) {
     const isKepsek = has('kepsek') || has('kepala');
     const isBK = has('bk') || has('stp2k');
     const isTU = has('tu') || has('tata_usaha') || has('tatausaha');
+    const isOsis = has('osis');
     const isGuru = has('guru');
 
     const portals = [];
@@ -223,6 +363,20 @@ function getAvailablePortals(sessionUser) {
             border: 'border-cyan-400/30',
             bg: 'bg-blue-950/40',
             descColor: 'text-cyan-200/80'
+        });
+    }
+
+    if (isAdmin) {
+        portals.push({
+            label: 'Manajemen Siswa & Guru',
+            desc: 'Kelulusan, kenaikan kelas, data siswa/guru, mutasi',
+            url: 'manajemen-siswa.html',
+            icon: 'fa-users-gear',
+            iconBg: 'bg-emerald-500/25',
+            iconColor: 'text-emerald-300',
+            border: 'border-emerald-400/30',
+            bg: 'bg-emerald-950/40',
+            descColor: 'text-emerald-200/80'
         });
     }
 
@@ -268,7 +422,21 @@ function getAvailablePortals(sessionUser) {
         });
     }
 
-    if (isGuru || isAdmin || (!isBK && !isTU && !isKepsek)) {
+    if (isOsis || isAdmin) {
+        portals.push({
+            label: 'Portal OSIS',
+            desc: 'Lapor pelanggaran siswa ke Guru BK (tambah laporan)',
+            url: 'osis.html',
+            icon: 'fa-clipboard-list',
+            iconBg: 'bg-teal-500/25',
+            iconColor: 'text-teal-300',
+            border: 'border-teal-400/30',
+            bg: 'bg-teal-950/40',
+            descColor: 'text-teal-200/80'
+        });
+    }
+
+    if (isGuru || isAdmin || (!isBK && !isTU && !isKepsek && !isOsis)) {
         portals.push({
             label: 'Jurnal Mengajar Guru',
             desc: 'Input jurnal KBM harian, presensi, foto, rekap PDF',
@@ -303,15 +471,18 @@ function getInternalMenuItems(sessionUser) {
     const isKepsek = r.includes('kepsek') || r.includes('kepala');
     const isBK = r.includes('bk') || r.includes('stp2k');
     const isTU = r.includes('tu') || r.includes('tata_usaha') || r.includes('tatausaha');
+    const isOsis = r.includes('osis');
 
     const items = [];
 
     if (isAdmin) {
         items.push({ label: 'Pilih Portal (Hub)', icon: 'fa-house', url: 'index.html' });
         items.push({ label: 'Admin Jurnal', icon: 'fa-user-shield', url: 'admin-jurnal.html' });
+        items.push({ label: 'Manajemen Siswa & Guru', icon: 'fa-users-gear', url: 'manajemen-siswa.html' });
         items.push({ label: 'Menu BK', icon: 'fa-user-doctor', url: 'bk.html' });
         items.push({ label: 'Jurnal TU', icon: 'fa-briefcase', url: 'tu.html' });
         items.push({ label: 'Dashboard Kepsek', icon: 'fa-chart-pie', url: 'kepsek-dashboard.html' });
+        items.push({ label: 'Portal OSIS', icon: 'fa-clipboard-list', url: 'osis.html' });
         items.push({ label: 'Jurnal Mengajar', icon: 'fa-book-open', url: 'jurnal.html' });
         items.push({ label: 'Laporan Publik', icon: 'fa-chart-column', url: 'laporan-publik.html' });
         return items;
@@ -320,6 +491,12 @@ function getInternalMenuItems(sessionUser) {
     if (isKepsek) {
         items.push({ label: 'Dashboard Kepsek', icon: 'fa-chart-pie', url: 'kepsek-dashboard.html' });
         items.push({ label: 'Laporan Publik', icon: 'fa-chart-column', url: 'laporan-publik.html' });
+        return items;
+    }
+
+    if (isOsis) {
+        items.push({ label: 'Portal OSIS', icon: 'fa-clipboard-list', url: 'osis.html' });
+        items.push({ label: 'Pilih Portal (Hub)', icon: 'fa-house', url: 'index.html' });
         return items;
     }
 
