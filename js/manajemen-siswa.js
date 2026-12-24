@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  * MANAJEMEN SIKLUS SISWA & GURU - SMAN 2 KARANGANYAR
- * Hanya dapat diakses oleh Admin / Super Admin
+ * + PAGINATION 10 BARIS / HALAMAN (HEMAT READ)
  * ============================================================================
  */
 
@@ -9,6 +9,23 @@ let currentUserSession = null;
 let tahunAjaranAktif = '2026/2027';
 let semuaSiswaCache = [];
 let semuaGuruCache = [];
+let mutasiKeluarCache = [];
+
+const PAGE_SIZE = 10;
+const pageState = {
+    tab1: 1,
+    tab2: 1,
+    tab3: 1,
+    tab4: 1,
+    tab5: 1
+};
+const totalPageState = {
+    tab1: 1,
+    tab2: 1,
+    tab3: 1,
+    tab4: 1,
+    tab5: 1
+};
 
 // ============================================================================
 // INIT
@@ -32,9 +49,9 @@ window.addEventListener('load', async function() {
     await muatMutasiKeluar();
 
     isiDropdownKelasTab1();
-    await muatSiswaTab1();
-    await muatSiswaTab3();
-    await muatSiswaTabLulus();
+    muatSiswaTab1();
+    muatSiswaTab3();
+    muatSiswaTabLulus();
 });
 
 // ============================================================================
@@ -64,16 +81,65 @@ function showTab(tabId) {
 }
 
 // ============================================================================
-// TAHUN AJARAN (Tabel: pengaturan_sistem / setting_sekolah)
+// HELPER PAGINATION
+// ============================================================================
+function sliceHalaman(list, tabKey) {
+    const total = list.length;
+    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    totalPageState[tabKey] = totalPages;
+
+    if (pageState[tabKey] > totalPages) pageState[tabKey] = totalPages;
+    if (pageState[tabKey] < 1) pageState[tabKey] = 1;
+
+    const page = pageState[tabKey];
+    const start = (page - 1) * PAGE_SIZE;
+    const end = Math.min(start + PAGE_SIZE, total);
+    const slice = list.slice(start, end);
+
+    updatePaginationUI(tabKey, start, end, total, page, totalPages);
+    return slice;
+}
+
+function updatePaginationUI(tabKey, start, end, total, page, totalPages) {
+    const info = document.getElementById(`info-page-${tabKey}`);
+    const label = document.getElementById(`page-label-${tabKey}`);
+    const btnPrev = document.getElementById(`btn-prev-${tabKey}`);
+    const btnNext = document.getElementById(`btn-next-${tabKey}`);
+
+    if (info) info.textContent = total === 0
+        ? 'Menampilkan 0 dari 0 data'
+        : `Menampilkan ${start + 1}–${end} dari ${total} data`;
+    if (label) label.textContent = `${page} / ${totalPages}`;
+    if (btnPrev) btnPrev.disabled = page <= 1;
+    if (btnNext) btnNext.disabled = page >= totalPages;
+}
+
+function gantiHalaman(tabKey, delta) {
+    const totalPages = totalPageState[tabKey] || 1;
+    const next = pageState[tabKey] + delta;
+    if (next < 1 || next > totalPages) return;
+    pageState[tabKey] = next;
+
+    if (tabKey === 'tab1') muatSiswaTab1();
+    else if (tabKey === 'tab2') muatSiswaTabLulus();
+    else if (tabKey === 'tab3') muatSiswaTab3();
+    else if (tabKey === 'tab4') renderTabelGuruTab4();
+    else if (tabKey === 'tab5') renderTabelMutasiKeluar();
+}
+
+function resetKeHalaman1(tabKey) {
+    pageState[tabKey] = 1;
+}
+
+// ============================================================================
+// TAHUN AJARAN
 // ============================================================================
 async function pastikanTabelTahunAjaran() {
     try {
-        // Pastikan tabel pengaturan_sistem ada
         await queryTurso(`CREATE TABLE IF NOT EXISTS pengaturan_sistem (
             kunci TEXT PRIMARY KEY,
             nilai TEXT NOT NULL
         )`, []);
-        // Pastikan baris tahun_ajaran ada
         const existing = await queryTurso(`SELECT nilai FROM pengaturan_sistem WHERE kunci = 'tahun_ajaran' LIMIT 1`, []);
         if (!existing || existing.length === 0) {
             await queryTurso(`INSERT INTO pengaturan_sistem (kunci, nilai) VALUES ('tahun_ajaran', '2026/2027')`, []);
@@ -101,7 +167,6 @@ async function naikkanTahunAjaranBerikutnya() {
     const [y1, y2] = tahunAjaranAktif.split('/').map(Number);
     const nextTA = `${y1 + 1}/${y2 + 1}`;
 
-    // Validasi: apakah masih ada Kelas XII yang belum Lulus?
     const belumLulus = semuaSiswaCache.filter(s => {
         const k = normalizeKelas(s.kelas).toUpperCase();
         return k.startsWith('XII') && String(s.status_siswa || '').toLowerCase() !== 'lulus';
@@ -177,7 +242,7 @@ function isiDropdownKelasTab1() {
 }
 
 // ============================================================================
-// TAB 1: DAFTAR SISWA AKTIF & KENAIKAN KELAS
+// TAB 1: DAFTAR SISWA AKTIF & KENAIKAN KELAS (PAGINASI 10)
 // ============================================================================
 function muatSiswaTab1() {
     const tbody = document.getElementById('tabel-tab1-body');
@@ -197,18 +262,27 @@ function muatSiswaTab1() {
         );
     }
 
-    if (!list.length) {
+    // Reset ke halaman 1 saat filter berubah (dipanggil dari input)
+    const total = list.length;
+    totalPageState.tab1 = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    if (pageState.tab1 > totalPageState.tab1) pageState.tab1 = totalPageState.tab1;
+
+    const page = sliceHalaman(list, 'tab1');
+
+    if (!page.length) {
         tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400 font-bold">Tidak ada siswa aktif.</td></tr>';
         return;
     }
 
-    tbody.innerHTML = list.map((s, idx) => `
+    tbody.innerHTML = page.map((s, idx) => {
+        const globalIdx = `${pageState.tab1}_${idx}`;
+        return `
         <tr class="hover:bg-slate-50">
             <td class="p-3 font-mono font-bold text-slate-700">${escapeHtml(s.nisn)}</td>
             <td class="p-3 font-bold text-slate-900">${escapeHtml(s.nama)}</td>
             <td class="p-3 font-mono text-blue-900">${escapeHtml(normalizeKelas(s.kelas))}</td>
             <td class="p-3">
-                <input type="text" id="kelas-baru-${idx}" value="${escapeHtml(normalizeKelas(s.kelas))}"
+                <input type="text" id="kelas-baru-${globalIdx}" value="${escapeHtml(normalizeKelas(s.kelas))}"
                     class="w-28 border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold outline-none">
             </td>
             <td class="p-3 text-center">
@@ -217,7 +291,7 @@ function muatSiswaTab1() {
                 </span>
             </td>
             <td class="p-3 text-center flex flex-wrap justify-center gap-1.5">
-                <button onclick="simpanKelasIndividu('${escapeHtml(s.nisn)}', ${idx})"
+                <button onclick="simpanKelasIndividu('${escapeHtml(s.nisn)}', '${globalIdx}')"
                     class="bg-blue-900 hover:bg-blue-800 text-white font-black text-[10px] px-2.5 py-1.5 rounded-lg shadow cursor-pointer">
                     <i class="fa-solid fa-save mr-1"></i>Simpan
                 </button>
@@ -227,11 +301,11 @@ function muatSiswaTab1() {
                 </button>
             </td>
         </tr>
-    `).join('');
+    `}).join('');
 }
 
-async function simpanKelasIndividu(nisn, idx) {
-    const input = document.getElementById(`kelas-baru-${idx}`);
+async function simpanKelasIndividu(nisn, key) {
+    const input = document.getElementById(`kelas-baru-${key}`);
     if (!input) return;
     const kelasBaru = normalizeKelas(input.value);
     if (!kelasBaru) { alert('Kelas baru tidak boleh kosong.'); return; }
@@ -261,7 +335,7 @@ async function tandaiTinggalKelas(nisn) {
 }
 
 // ============================================================================
-// TAB 1: PENJURUSAN (EXCEL) & KENAIKAN ROMBEL MASAL
+// TAB 1: PENJURUSAN EXCEL & KENAIKAN ROMBEL MASAL
 // ============================================================================
 async function prosesExcelPenjurusan() {
     const fileInput = document.getElementById('input-excel-penjurusan');
@@ -299,6 +373,7 @@ async function prosesExcelPenjurusan() {
             fileInput.value = '';
             await muatSemuaSiswa();
             isiDropdownKelasTab1();
+            resetKeHalaman1('tab1');
             muatSiswaTab1();
         } catch (err) {
             alert('Gagal baca Excel: ' + err.message);
@@ -326,6 +401,7 @@ async function prosesKenaikanRombelMasal() {
         document.getElementById('naik-kelas-tujuan').value = '';
         await muatSemuaSiswa();
         isiDropdownKelasTab1();
+        resetKeHalaman1('tab1');
         muatSiswaTab1();
     } catch (err) {
         alert('Gagal kenaikan masal: ' + err.message);
@@ -333,7 +409,7 @@ async function prosesKenaikanRombelMasal() {
 }
 
 // ============================================================================
-// TAB 2: KELULUSAN KELAS XII
+// TAB 2: KELULUSAN KELAS XII (PAGINASI 10)
 // ============================================================================
 function muatSiswaTabLulus() {
     const tbody = document.getElementById('tabel-lulus-body');
@@ -344,7 +420,6 @@ function muatSiswaTabLulus() {
         return k.startsWith('XII');
     });
 
-    // Update banner status siklus
     const banner = document.getElementById('teks-status-siklus');
     const belum = list.filter(s => String(s.status_siswa || '').toLowerCase() !== 'lulus');
     if (banner) {
@@ -353,12 +428,14 @@ function muatSiswaTabLulus() {
             : `<i class="fa-solid fa-circle-info mr-1.5"></i>Masih ada <b>${belum.length}</b> siswa Kelas XII yang belum diluluskan.`;
     }
 
-    if (!list.length) {
+    const page = sliceHalaman(list, 'tab2');
+
+    if (!page.length) {
         tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400 font-bold">Tidak ada siswa Kelas XII.</td></tr>';
         return;
     }
 
-    tbody.innerHTML = list.map(s => {
+    tbody.innerHTML = page.map(s => {
         const isLulus = String(s.status_siswa || '').toLowerCase() === 'lulus';
         return `
             <tr class="hover:bg-indigo-50/40">
@@ -420,14 +497,15 @@ async function luluskanMasalSelected() {
         } catch (_) {}
     }
     alert(`Berhasil meluluskan ${berhasil} siswa.`);
-    document.getElementById('check-all-lulus').checked = false;
+    const chkAll = document.getElementById('check-all-lulus');
+    if (chkAll) chkAll.checked = false;
     await muatSemuaSiswa();
     muatSiswaTabLulus();
     muatSiswaTab3();
 }
 
 // ============================================================================
-// TAB 3: KELOLA DATA SISWA (Master & Presensi Khusus)
+// TAB 3: KELOLA DATA SISWA (PAGINASI 10)
 // ============================================================================
 function muatSiswaTab3() {
     const tbody = document.getElementById('tabel-tab3-body');
@@ -442,12 +520,14 @@ function muatSiswaTab3() {
         );
     }
 
-    if (!list.length) {
+    const page = sliceHalaman(list, 'tab3');
+
+    if (!page.length) {
         tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400 font-bold">Tidak ada data siswa.</td></tr>';
         return;
     }
 
-    tbody.innerHTML = list.map(s => {
+    tbody.innerHTML = page.map(s => {
         const statusPresensi = s.status_presensi || 'Normal';
         const isKhusus = ['Bebas Presensi', 'Disabilitas'].includes(statusPresensi);
         return `
@@ -507,6 +587,7 @@ async function simpanSiswaManual() {
         document.getElementById('manual-siswa-kelas').value = '';
         await muatSemuaSiswa();
         isiDropdownKelasTab1();
+        resetKeHalaman1('tab1'); resetKeHalaman1('tab3'); resetKeHalaman1('tab2');
         muatSiswaTab1();
         muatSiswaTab3();
         muatSiswaTabLulus();
@@ -536,7 +617,6 @@ async function prosesImportSiswaBaru() {
                 const kelas = normalizeKelas(row.kelas || row.KELAS || '');
                 if (!nisn || !nama || !kelas) { gagal++; continue; }
                 try {
-                    // Cek apakah NISN sudah ada
                     const existing = await queryTurso('SELECT nisn FROM siswa WHERE TRIM(CAST(nisn AS TEXT)) = ? LIMIT 1', [nisn]);
                     if (existing && existing.length > 0) {
                         await queryTurso('UPDATE siswa SET nama = ?, kelas = ? WHERE TRIM(CAST(nisn AS TEXT)) = ?', [nama, kelas, nisn]);
@@ -556,6 +636,7 @@ async function prosesImportSiswaBaru() {
             fileInput.value = '';
             await muatSemuaSiswa();
             isiDropdownKelasTab1();
+            resetKeHalaman1('tab1'); resetKeHalaman1('tab3'); resetKeHalaman1('tab2');
             muatSiswaTab1();
             muatSiswaTab3();
         } catch (err) {
@@ -566,7 +647,7 @@ async function prosesImportSiswaBaru() {
 }
 
 // ============================================================================
-// TAB 4: KELOLA DATA GURU / PETUGAS
+// TAB 4: KELOLA DATA GURU / PETUGAS (PAGINASI 10)
 // ============================================================================
 async function muatDataGuruTab4() {
     const tbody = document.getElementById('tabel-tab4-body');
@@ -576,13 +657,29 @@ async function muatDataGuruTab4() {
     try {
         const rows = await queryTurso('SELECT id, username, nama, role, mapel FROM users ORDER BY nama ASC', []);
         semuaGuruCache = rows || [];
+        resetKeHalaman1('tab4');
+        renderTabelGuruTab4();
+    } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-rose-500 font-bold">Error: ${escapeHtml(err.message)}</td></tr>`;
+    }
+}
 
-        if (!semuaGuruCache.length) {
-            tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400 font-bold">Belum ada data guru.</td></tr>';
-            return;
-        }
+function renderTabelGuruTab4() {
+    const tbody = document.getElementById('tabel-tab4-body');
+    if (!tbody) return;
 
-        tbody.innerHTML = semuaGuruCache.map((g, idx) => `
+    if (!semuaGuruCache.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400 font-bold">Belum ada data guru.</td></tr>';
+        sliceHalaman([], 'tab4');
+        return;
+    }
+
+    const page = sliceHalaman(semuaGuruCache, 'tab4');
+    const offset = (pageState.tab4 - 1) * PAGE_SIZE;
+
+    tbody.innerHTML = page.map((g, i) => {
+        const idx = offset + i;
+        return `
             <tr class="hover:bg-slate-50">
                 <td class="p-3 font-mono font-bold text-slate-700">${escapeHtml(g.username)}</td>
                 <td class="p-3 font-bold text-slate-900">${escapeHtml(g.nama)}</td>
@@ -607,10 +704,8 @@ async function muatDataGuruTab4() {
                     </button>
                 </td>
             </tr>
-        `).join('');
-    } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-rose-500 font-bold">Error: ${escapeHtml(err.message)}</td></tr>`;
-    }
+        `;
+    }).join('');
 }
 
 async function simpanGuruManual() {
@@ -748,7 +843,7 @@ async function hapusGuru(username) {
 }
 
 // ============================================================================
-// TAB 5: MUTASI SISWA
+// TAB 5: MUTASI SISWA (PAGINASI 10)
 // ============================================================================
 async function muatMutasiKeluar() {
     const tbody = document.getElementById('tabel-mutasi-keluar-body');
@@ -759,30 +854,41 @@ async function muatMutasiKeluar() {
             "SELECT nisn, nama, kelas, status_siswa FROM siswa WHERE LOWER(COALESCE(status_siswa, '')) IN ('mutasi keluar', 'non-aktif', 'keluar') ORDER BY nama ASC",
             []
         );
-        if (!rows || !rows.length) {
-            tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-slate-400 font-bold">Tidak ada siswa mutasi keluar.</td></tr>';
-            return;
-        }
-        tbody.innerHTML = rows.map(s => `
-            <tr class="hover:bg-slate-50">
-                <td class="p-3 font-mono font-bold text-slate-700">${escapeHtml(s.nisn)}</td>
-                <td class="p-3 font-bold text-slate-900">${escapeHtml(s.nama)}</td>
-                <td class="p-3 font-mono text-blue-900">${escapeHtml(normalizeKelas(s.kelas))}</td>
-                <td class="p-3 text-center">
-                    <span class="bg-rose-100 text-rose-800 border border-rose-300 px-2 py-0.5 rounded-lg text-[10px] font-black">
-                        ${escapeHtml(s.status_siswa || 'Non-Aktif')}
-                    </span>
-                </td>
-                <td class="p-3 text-center">
-                    <button onclick="aktifkanKembaliSiswa('${escapeHtml(s.nisn)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[10px] px-2.5 py-1.5 rounded-lg shadow cursor-pointer">
-                        <i class="fa-solid fa-user-check mr-1"></i>Aktifkan
-                    </button>
-                </td>
-            </tr>
-        `).join('');
+        mutasiKeluarCache = rows || [];
+        resetKeHalaman1('tab5');
+        renderTabelMutasiKeluar();
     } catch (err) {
         tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-rose-500 font-bold">Error: ${escapeHtml(err.message)}</td></tr>`;
     }
+}
+
+function renderTabelMutasiKeluar() {
+    const tbody = document.getElementById('tabel-mutasi-keluar-body');
+    if (!tbody) return;
+
+    const page = sliceHalaman(mutasiKeluarCache, 'tab5');
+    if (!page.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-slate-400 font-bold">Tidak ada siswa mutasi keluar.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = page.map(s => `
+        <tr class="hover:bg-slate-50">
+            <td class="p-3 font-mono font-bold text-slate-700">${escapeHtml(s.nisn)}</td>
+            <td class="p-3 font-bold text-slate-900">${escapeHtml(s.nama)}</td>
+            <td class="p-3 font-mono text-blue-900">${escapeHtml(normalizeKelas(s.kelas))}</td>
+            <td class="p-3 text-center">
+                <span class="bg-rose-100 text-rose-800 border border-rose-300 px-2 py-0.5 rounded-lg text-[10px] font-black">
+                    ${escapeHtml(s.status_siswa || 'Non-Aktif')}
+                </span>
+            </td>
+            <td class="p-3 text-center">
+                <button onclick="aktifkanKembaliSiswa('${escapeHtml(s.nisn)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[10px] px-2.5 py-1.5 rounded-lg shadow cursor-pointer">
+                    <i class="fa-solid fa-user-check mr-1"></i>Aktifkan
+                </button>
+            </td>
+        </tr>
+    `).join('');
 }
 
 async function simpanMutasiMasuk() {
@@ -808,9 +914,10 @@ async function simpanMutasiMasuk() {
         document.getElementById('mutasi-masuk-kelas').value = '';
         await muatSemuaSiswa();
         isiDropdownKelasTab1();
+        await muatMutasiKeluar();
+        resetKeHalaman1('tab1'); resetKeHalaman1('tab3');
         muatSiswaTab1();
         muatSiswaTab3();
-        muatMutasiKeluar();
     } catch (err) {
         alert('Gagal simpan mutasi masuk: ' + err.message);
     }
@@ -822,7 +929,7 @@ async function aktifkanKembaliSiswa(nisn) {
         await queryTurso("UPDATE siswa SET status_siswa = 'Aktif' WHERE TRIM(CAST(nisn AS TEXT)) = ?", [nisn]);
         alert('Siswa diaktifkan kembali.');
         await muatSemuaSiswa();
-        muatMutasiKeluar();
+        await muatMutasiKeluar();
         muatSiswaTab1();
         muatSiswaTab3();
     } catch (err) {
