@@ -8,8 +8,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="js/config.js?v=tu_v3"></script>
     <script src="js/password-modal.js?v=1"></script>
-    <script src="js/tu.js?v=2"></script>
     <script src="js/export-excel.js?v=1"></script>
     <style>
         ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -26,7 +26,7 @@
 </head>
 <body class="bg-slate-900 font-sans text-slate-100 min-h-screen flex flex-col justify-between">
 
-    <header class="bg-slate-950/90 backdrop-blur-md border-b border-slate-800 text-white sticky top-0 z-50 no-print">
+    <header class="bg-slate-950/90 backdrop-blur-md border-b border-slate-800 text-white sticky top-0 z-40 no-print">
         <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
             <div class="flex items-center gap-3">
                 <img src="https://lh3.googleusercontent.com/d/1YQYf0kgtLInAzpSJKJ_3Da86dIoVXU6n" class="w-9 h-9 object-contain" alt="Logo">
@@ -80,10 +80,18 @@
                         <span class="text-[10px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-lg">06:00 – 11:00 WIB</span>
                     </div>
                     <textarea id="uraianPagi" rows="4" placeholder="Tuliskan pekerjaan / kegiatan TU sesi pagi..." class="w-full p-3 border border-slate-800 rounded-xl bg-slate-950 focus:border-amber-500 text-xs font-medium text-slate-200 outline-none transition"></textarea>
-                    <input type="file" id="fotoPagi" accept="image/*" capture="environment" onchange="pilihFoto(event, 'pagi')" class="hidden">
-                    <button type="button" id="btnFotoPagi" onclick="document.getElementById('fotoPagi').click()" class="w-full py-2.5 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition cursor-pointer">
-                        <i class="fa-solid fa-camera"></i> <span id="labelFotoPagi">AMBIL FOTO PAGI</span>
-                    </button>
+
+                    <div class="space-y-2">
+                        <button type="button" onclick="bukaKamera('Pagi')" class="w-full py-2.5 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition cursor-pointer">
+                            <i class="fa-solid fa-camera"></i> <span>AMBIL FOTO PAGI (MAKS 3)</span>
+                        </button>
+                        <div class="flex items-center justify-between text-[11px] bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5">
+                            <span class="text-slate-400 font-bold">Foto terpilih:</span>
+                            <span id="counterFotoPagi" class="font-mono font-black text-amber-300">0 / 3</span>
+                        </div>
+                        <div id="listFotoPagi" class="flex flex-wrap gap-2"></div>
+                    </div>
+
                     <button type="button" onclick="simpanJurnalTu('Pagi')" class="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
                         <i class="fa-solid fa-floppy-disk"></i> <span>SIMPAN JURNAL PAGI</span>
                     </button>
@@ -99,10 +107,18 @@
                         <span class="text-[10px] font-mono bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 px-2 py-0.5 rounded-lg">11:00 – 16:00 WIB</span>
                     </div>
                     <textarea id="uraianSiang" rows="4" placeholder="Tuliskan pekerjaan / kegiatan TU sesi siang..." class="w-full p-3 border border-slate-800 rounded-xl bg-slate-950 focus:border-indigo-500 text-xs font-medium text-slate-200 outline-none transition"></textarea>
-                    <input type="file" id="fotoSiang" accept="image/*" capture="environment" onchange="pilihFoto(event, 'siang')" class="hidden">
-                    <button type="button" id="btnFotoSiang" onclick="document.getElementById('fotoSiang').click()" class="w-full py-2.5 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition cursor-pointer">
-                        <i class="fa-solid fa-camera"></i> <span id="labelFotoSiang">AMBIL FOTO SIANG</span>
-                    </button>
+
+                    <div class="space-y-2">
+                        <button type="button" onclick="bukaKamera('Siang')" class="w-full py-2.5 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition cursor-pointer">
+                            <i class="fa-solid fa-camera"></i> <span>AMBIL FOTO SIANG (MAKS 3)</span>
+                        </button>
+                        <div class="flex items-center justify-between text-[11px] bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5">
+                            <span class="text-slate-400 font-bold">Foto terpilih:</span>
+                            <span id="counterFotoSiang" class="font-mono font-black text-indigo-300">0 / 3</span>
+                        </div>
+                        <div id="listFotoSiang" class="flex flex-wrap gap-2"></div>
+                    </div>
+
                     <button type="button" onclick="simpanJurnalTu('Siang')" class="w-full py-3 bg-indigo-500 hover:bg-indigo-400 text-white font-black rounded-xl text-xs shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
                         <i class="fa-solid fa-floppy-disk"></i> <span>SIMPAN JURNAL SIANG</span>
                     </button>
@@ -152,7 +168,6 @@
                 </div>
             </div>
         </div>
-
     </main>
 
     <!-- Modal Rentang Cetak PDF -->
@@ -184,10 +199,41 @@
         </div>
     </div>
 
+    <!-- Modal Kamera Live (Khusus Kamera, Tanpa Galeri) -->
+    <div id="modalKameraTu" class="hidden fixed inset-0 bg-slate-950/95 backdrop-blur-md z-[80] flex items-center justify-center p-4 no-print">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl space-y-3 p-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                <h3 id="judulKameraTu" class="font-black text-sm text-white flex items-center gap-2">
+                    <i class="fa-solid fa-camera text-amber-400"></i>
+                    <span>Ambil Foto</span>
+                </h3>
+                <button onclick="tutupKamera()" class="text-slate-400 hover:text-red-500 font-black text-2xl cursor-pointer">&times;</button>
+            </div>
+            <div class="relative bg-black rounded-2xl overflow-hidden aspect-[4/3]">
+                <video id="videoKameraTu" autoplay playsinline class="w-full h-full object-cover"></video>
+                <div id="infoKameraKosong" class="hidden absolute inset-0 flex items-center justify-center text-center p-4 text-xs text-slate-300 font-bold">
+                    Kamera tidak tersedia / izin ditolak. Gunakan tombol kamera perangkat sebagai fallback.
+                </div>
+            </div>
+            <input type="file" id="fallbackKameraInput" accept="image/*" capture="environment" class="hidden">
+            <div class="flex gap-2">
+                <button type="button" onclick="jepretKamera()" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2.5 rounded-xl text-xs shadow flex items-center justify-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-camera"></i> <span>JEPRET & TAMBAH</span>
+                </button>
+                <button type="button" onclick="pakaiKameraPerangkat()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-2.5 rounded-xl text-xs cursor-pointer" title="Fallback kamera perangkat">
+                    <i class="fa-solid fa-mobile-screen-button"></i>
+                </button>
+            </div>
+            <p class="text-[10px] text-slate-400 text-center">
+                Maksimal 3 foto per sesi. Foto hanya dari kamera, bukan galeri.
+            </p>
+        </div>
+    </div>
+
     <footer class="bg-slate-950 text-slate-500 text-xs text-center py-4 border-t border-slate-900 no-print">
         <p>&copy; yhanedy@2026 SMAN 2 Karanganyar. All rights reserved.</p>
     </footer>
 
-    <script src="js/tu.js?v=2"></script>
+    <script src="js/tu.js?v=3"></script>
 </body>
 </html>
